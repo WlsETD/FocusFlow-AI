@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Python 零基礎新手入門 · FocusFlow AI</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      color: #192d2a;
+      background: #f5f7f2;
+      --green: #126756;
+      --muted: #536962;
+      --line: #d4ded5;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    [hidden] { display: none !important; }
+    header { background: #183e35; color: white; }
+    .wrap { width: min(1180px, 92%); margin-inline: auto; }
+    .bar, .brand, .picker, .section-title, .jump {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .bar { min-height: 62px; justify-content: space-between; }
+    .brand { font: 700 21px/1.2 system-ui, sans-serif; letter-spacing: -.6px; }
+    .mark { width: 26px; height: 23px; border-block: 5px solid #b7e68d; transform: skew(-16deg); }
+    .mark::after { content: ""; display: block; width: 18px; margin-top: 4px; border-top: 5px solid #b7e68d; }
+    .context { font-size: 14px; color: #dbebde; }
+    main { padding-block: clamp(28px, 4vw, 54px); }
+    .back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 8px; color: var(--green); font-weight: 700; text-underline-offset: 4px; }
+    .back:focus-visible { outline: 3px solid #2878b3; outline-offset: 3px; }
+    h1 { font-size: clamp(30px, 4vw, 46px); margin: 0; letter-spacing: -.04em; }
+    h2 { font-size: 21px; margin: 0; }
+    p { line-height: 1.65; }
+    .intro { margin: 8px 0 28px; color: var(--muted); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(276px, 1fr); gap: 22px; align-items: start; }
+    .panel { border: 1px solid var(--line); background: white; border-radius: 16px; overflow: hidden; }
+    .section-title { padding: 20px 22px; }
+    .section-title::before { content: ""; width: 5px; height: 20px; border-radius: 3px; background: #6eab72; }
+    .screen { position: relative; background: #142423; }
+    video, #youtube-player { width: 100%; aspect-ratio: 16 / 9; display: block; border: 0; background: #142423; }
+    #youtube-player { min-height: 200px; }
+    .file-area, .questions { padding: 18px 22px 22px; }
+    .picker { flex-wrap: wrap; }
+    button {
+      cursor: pointer; font: inherit; font-weight: 700; border-radius: 8px;
+      border: 1px solid transparent; min-height: 44px; padding: 9px 15px;
+    }
+    button:focus-visible, video:focus-visible { outline: 3px solid #2878b3; outline-offset: 3px; }
+    .choose { color: white; background: var(--green); }
+    .choose:hover { background: #0b5546; }
+    .privacy { color: var(--muted); font-size: 14px; }
+    .status { margin: 10px 0 0; color: var(--muted); overflow-wrap: anywhere; font-size: 14px; }
+    .questions { padding-top: 0; }
+    .question {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; background: #eef5e9; color: #214f40; border-color: #b9d0b4; text-align: start;
+    }
+    .question:hover { background: #e4eedf; }
+    .answer + .question { margin-top: 16px; }
+    .chevron { width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin-right: 3px; }
+    .question[aria-expanded="true"] .chevron { transform: rotate(225deg); }
+    .answer { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .answer h3 { color: var(--green); font-size: 14px; margin: 0; }
+    .answer p { margin: 5px 0 16px; }
+    .jump { color: #185744; background: white; border-color: #a6c8b5; }
+    .jump:hover:enabled { background: #eef6ed; }
+    .time { font: 700 15px ui-monospace, Consolas, monospace; }
+    .jump:disabled { color: #617268; background: #f2f4f1; border-color: var(--line); cursor: default; }
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; gap: 16px; }
+      .section-title, .file-area, .questions { padding-inline: 16px; }
+      .intro { margin-bottom: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>FocusFlow AI</div>
+    <span class="context">學生學習區</span>
+  </div></header>
+  <main class="wrap">
+    <a class="back" href="index.html"><span aria-hidden="true">←</span>返回我的課程</a>
+    <h1>Python 零基礎新手入門</h1>
+    <p class="intro">第 1 集〈基本簡介與安裝〉 · PAPAYA 電腦教室</p>
+    <div class="layout">
+      <section class="panel" aria-labelledby="video-title">
+        <h2 class="section-title" id="video-title">課程影片</h2>
+        <div class="screen">
+          <div id="youtube-screen" hidden><div id="youtube-player"></div></div>
+          <video id="player" controls playsinline preload="metadata" aria-label="課程影片播放器"></video>
+        </div>
+        <div class="file-area">
+          <div class="picker">
+            <button class="choose" id="choose" type="button">選擇本機影片</button>
+            <input id="file" type="file" accept="video/*" hidden>
+            <span class="privacy">檔案只在你的瀏覽器中播放</span>
+            <a href="learn.html" id="restore" hidden>返回 YouTube 影片</a>
+          </div>
+          <p class="status" id="status" role="status">按播放器的播放鍵開始觀看。</p>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="qa-title">
+        <h2 class="section-title" id="qa-title">示範問答</h2>
+        <div class="questions">
+          <button class="question" id="question" type="button" aria-expanded="false" aria-controls="answer">
+            Python官網在哪？<span class="chevron" aria-hidden="true"></span>
+          </button>
+          <div class="answer" id="answer" hidden>
+            <h3>示範回答</h3>
+            <p>Python 的官方網站是 <a href="https://www.python.org/" target="_blank" rel="noopener">https://www.python.org/</a>。</p>
+            <button class="jump" id="jump" type="button" disabled>回看片段<span class="time">00:22</span></button>
+          </div>
+          <button class="question" type="button" aria-expanded="false" aria-controls="download-answer">
+            在 Python 官網哪裡可以選擇 Windows 或 Mac 版本？<span class="chevron" aria-hidden="true"></span>
+          </button>
+          <div class="answer" id="download-answer" hidden>
+            <h3>示範回答</h3>
+            <p>打開官網上方的「Downloads」選單。使用 Windows 的同學選「Windows」，使用 Mac 的同學選「macOS」。</p>
+            <button class="jump" type="button" disabled>回看片段<span class="time">00:29</span></button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const player = document.querySelector('#player');
+    player.volume = 0.2;
+    const fileInput = document.querySelector('#file');
+    const statusText = document.querySelector('#status');
+    const clips = Array.from(document.querySelectorAll('.jump'), button => {
+      const label = button.querySelector('.time').textContent;
+      const [minutes, seconds] = label.split(':').map(Number);
+      return { button, label, seconds: minutes * 60 + seconds };
+    });
+    let videoUrl = '';
+    let fileName = '';
+    let pendingClip = null;
+    const onlinePage = location.protocol === 'http:' || location.protocol === 'https:';
+    const youtubeScreen = document.querySelector('#youtube-screen');
+    let youtube = null;
+    let seekTimer;
+    let loadTimer;
+
+    function resetClips() {
+      clearInterval(seekTimer);
+      pendingClip = null;
+      for (const clip of clips) clip.button.disabled = true;
+    }
+
+    document.querySelector('#choose').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      clearTimeout(loadTimer);
+      youtubeScreen.hidden = true;
+      if (youtube) {
+        youtube.destroy();
+        youtube = null;
+      }
+      player.hidden = false;
+      document.querySelector('#restore').hidden = !onlinePage;
+      player.pause();
+      resetClips();
+      statusText.textContent = '正在讀取影片…';
+      const previousUrl = videoUrl;
+      videoUrl = URL.createObjectURL(file);
+      fileName = file.name;
+      player.src = videoUrl;
+      if (previousUrl) URL.revokeObjectURL(previousUrl);
+      fileInput.value = '';
+    });
+
+    function updateReadiness() {
+      if (player.readyState < 1 || player.error || player.currentSrc !== player.src) return;
+      for (const clip of clips) clip.button.disabled = !(player.duration > clip.seconds);
+      statusText.textContent = clips.some(clip => clip.button.disabled)
+        ? '影片長度不足的片段無法回看，可改選超過 30 秒的影片。'
+        : fileName ? '已載入 ' + fileName + '。' : '課程影片已就緒，按播放鍵開始觀看。';
+    }
+    player.addEventListener('loadedmetadata', updateReadiness);
+    player.addEventListener('durationchange', updateReadiness);
+    player.addEventListener('error', () => {
+      resetClips();
+      statusText.textContent = '瀏覽器無法播放這支影片，請改選可播放的 MP4 或 WebM 檔。';
+    });
+    for (const question of document.querySelectorAll('.question')) {
+      const answer = document.getElementById(question.getAttribute('aria-controls'));
+      question.addEventListener('click', () => {
+        answer.hidden = !answer.hidden;
+        question.setAttribute('aria-expanded', String(!answer.hidden));
+      });
+    }
+    for (const clip of clips) {
+      clip.button.addEventListener('click', () => {
+        player.pause();
+        pendingClip = clip;
+        statusText.textContent = '正在跳到 ' + clip.label + '…';
+        if (!youtubeScreen.hidden) {
+          youtube.seekTo(clip.seconds, true);
+          youtubeScreen.scrollIntoView({ block: 'nearest' });
+          clearInterval(seekTimer);
+          const deadline = Date.now() + 9000;
+          seekTimer = setInterval(() => {
+            const atClip = Math.floor(youtube.getCurrentTime()) === clip.seconds;
+            const state = youtube.getPlayerState();
+            if (atClip && state === YT.PlayerState.PLAYING) {
+              youtube.pauseVideo();
+              return;
+            }
+            if (atClip && state === YT.PlayerState.PAUSED) {
+              statusText.textContent = '已停在 ' + clip.label + '。按播放鍵即可繼續。';
+            } else if (Date.now() > deadline) {
+              statusText.textContent = '請先在 YouTube 播放器按播放，再點一次回看片段。';
+            } else {
+              return;
+            }
+            clearInterval(seekTimer);
+            pendingClip = null;
+          }, 150);
+          return;
+        }
+        player.currentTime = clip.seconds;
+        player.scrollIntoView({ block: 'nearest' });
+      });
+    }
+    player.addEventListener('seeked', () => {
+      if (!youtubeScreen.hidden || !pendingClip || player.seeking) return;
+      const { seconds, label } = pendingClip;
+      pendingClip = null;
+      statusText.textContent = Math.abs(player.currentTime - seconds) < 0.1
+        ? '已停在 ' + label + '。按播放器的播放鍵即可從這裡繼續。'
+        : '未能停在 ' + label + '，請改選另一支影片再試。';
+    });
+
+    function youtubeUnavailable() {
+      if (youtubeScreen.hidden) return;
+      clearTimeout(loadTimer);
+      resetClips();
+      statusText.textContent = 'YouTube 播放器無法載入。請重新整理再試，或點「選擇本機影片」。';
+    }
+
+    if (onlinePage) {
+      player.hidden = true;
+      youtubeScreen.hidden = false;
+      statusText.textContent = '正在載入 PAPAYA 的 YouTube 影片…';
+      window.onYouTubeIframeAPIReady = () => {
+        if (youtubeScreen.hidden) return;
+        youtube = new YT.Player('youtube-player', {
+          videoId: 'zD7dXqE-VVA',
+          playerVars: { playsinline: 1, origin: location.origin, hl: 'zh-TW' },
+          events: {
+            onReady({ target }) {
+              if (youtubeScreen.hidden) return;
+              clearTimeout(loadTimer);
+              target.setVolume(20);
+              target.getIframe().title = 'PAPAYA 電腦教室 YouTube 課程影片';
+              for (const clip of clips) clip.button.disabled = false;
+              statusText.textContent = 'YouTube 影片已就緒，按播放鍵開始觀看。';
+            },
+            onError: youtubeUnavailable
+          }
+        });
+      };
+      const script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.onerror = youtubeUnavailable;
+      loadTimer = setTimeout(youtubeUnavailable, 20000);
+      document.head.append(script);
+    } else {
+      player.src = 'outputs/Python 零基礎新手入門 %2301 基本簡介與安裝 - PAPAYA 電腦教室 (1080p, h264).mp4';
+    }
+  </script>
+</body>
+</html>

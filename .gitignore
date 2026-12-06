@@ -1,4 +1,5 @@
-# 網站從 YouTube 播放課程影片。本機測試素材及作業參考資料留在電腦。
-/outputs/
+# Python 預覽快取和課堂參考資料留在本機。
+__pycache__/
+*.pyc
 /四技第115413組-FocusFlow AI-系統手冊.pdf
 /老師要求.png

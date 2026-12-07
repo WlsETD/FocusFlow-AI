@@ -15,7 +15,7 @@ const tutorialVideoPath = encodeURI(tutorialVideo);
 const assets = new Set([
   '/Homepage/index.html', '/index.html', '/learn.html', '/Teacher/index.html', '/login-page/index.html',
   '/courses.js', '/transcripts.js', '/progress.js', '/practice.js',
-  '/issue-report.js', '/issue-report.css', '/student-menu.js', '/student-menu.css',
+  '/issue-report.js', '/issue-report.css', '/site-font.css', '/student-menu.js', '/student-menu.css',
   '/auth-client.js', '/studio.js', '/preview-play.svg', '/login-page/bg.webp', '/login-page/bg-sunset.webp',
   '/login-page/f00c3321-5b0c-464d-81a1-53fde91054e1.png',
   tutorialVideo, tutorialThumbnail,

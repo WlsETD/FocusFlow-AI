@@ -158,6 +158,16 @@ test('teacher publication and enrollment gate student lessons and share progress
   assert.equal(resumed.saved, true);
   assert.equal((await data(request(enroll, { cookie: teacher })))[0].completed, 1);
 
+  const deleteLesson = path + '/videos/' + catalog[0].episodes[0].lessonId;
+  assert.equal((await request(deleteLesson, { method: 'DELETE', cookie: other })).status, 404);
+  assert.equal((await request(deleteLesson, { method: 'DELETE', cookie: student })).status, 403);
+  assert.equal((await request(deleteLesson, { method: 'DELETE', cookie: teacher })).status, 204);
+  assert.equal((await request(deleteLesson, { method: 'DELETE', cookie: teacher })).status, 404);
+  assert.deepEqual((await data(request(visible, { cookie: student })))[0].episodes.map(episode => episode.lessonId), [uploaded.id]);
+  const updatedRoster = await data(request(enroll, { cookie: teacher }));
+  assert.equal(updatedRoster[0].completed, 0);
+  assert.equal(updatedRoster[0].total, 1);
+
   await data(request(enroll + '/' + roster[0].id, { method: 'DELETE', cookie: teacher }));
   assert.equal((await request(page, { cookie: student })).status, 404);
   assert.equal((await request(media, { cookie: student })).status, 404);

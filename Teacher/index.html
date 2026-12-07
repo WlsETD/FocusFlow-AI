@@ -348,6 +348,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#ec
 @media (max-width:560px){.g4{grid-template-columns:1fr}.hero{padding:22px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="../site-font.css">
 </head>
 <body>
 <div class="shell" id="shell">
@@ -420,6 +421,7 @@ const API = {
   'video.recent':    ['GET',   '/videos?scope=mine&sort=recent',         'B-RT-04 video.routes.js',        'FR-10',         '建議', '最近上傳的影片與處理狀態'],
   'stats.cited':     ['GET',   '/stats/teacher/top-cited-videos',        'B-RT-13 stats.routes.js',        'FR-19',         '建議', '最常被引用的影片'],
 
+  'course.lesson.delete': ['DELETE', '/courses/:courseId/videos/:videoId', 'courses.mjs', '課程教材', '已實作', '移除單一課節'],
   'course.lesson':   ['POST', '/courses/:courseId/videos', 'courses.mjs', '課程教材', '已實作', '新增 YouTube 課節'],
   'course.list':     ['GET',   '/courses',                               'B-RT-03 course.routes.js',       'FR-05',         '手冊', '載入我的課程列表'],
   'course.create':   ['POST',  '/courses',                               'B-RT-03 course.routes.js',       'FR-05 / UC-02', '手冊', '新增課程'],
@@ -486,7 +488,7 @@ function leaveTeacher(path = CONFIG.LOGIN_URL) {
   document.body.inert = true;
   location.replace(path);
 }
-const wiredActions = new Set(['course.list', 'course.create', 'course.update', 'course.delete', 'course.videos', 'course.lesson', 'enroll.list', 'enroll.add', 'enroll.revoke', 'enroll.import']);
+const wiredActions = new Set(['course.list', 'course.create', 'course.update', 'course.delete', 'course.videos', 'course.lesson', 'course.lesson.delete', 'enroll.list', 'enroll.add', 'enroll.revoke', 'enroll.import']);
 const isBackendWired = key => wiredActions.has(key) || key === 'auth.me';
 
 function replaceCourseVideos(courseId, videos) {
@@ -870,6 +872,7 @@ function viewCourses() {
           const mounted = v.own !== c.id;
           return `<div class="vrow">${videoThumb(v)}<div class="t">${esc(v.title)}<small>${v.dur} · ${v.segments} 個片段${mounted ? ` · 來自「${esc(courseName(v.own))}」` : ''}</small></div>
             ${mounted ? '<span class="chip run">掛載</span>' : ''}${chipVideo(v.status)}${chipYt(v.yt)}
+            ${liveTeacher ? `<button class="btn btn-danger btn-sm" type="button" data-act="lesson-delete" data-id="${c.id}" data-vid="${v.id}">刪除</button>` : ''}
             <div class="acts" ${liveTeacher ? 'hidden' : ''}>
               ${v.status === 'failed' ? `<button class="btn btn-ghost btn-sm" type="button" data-act="vid-retry" data-vid="${v.id}" ${A('video.retry')}>${ico('refresh')}重試處理</button>` : ''}
               ${v.yt === 'failed' ? `<button class="btn btn-ghost btn-sm" type="button" data-act="vid-retry-yt" data-vid="${v.id}" ${A('video.retryYt')}>重傳 YouTube</button>` : ''}
@@ -1341,6 +1344,23 @@ const ACT = {
   /* --- 課程 --- */
   'course-new': () => openCourseDlg(),
   'lesson-add': el => openLiveLesson(el.dataset.id),
+  'lesson-delete': async el => {
+    const courseId = el.dataset.id;
+    const video = state.videos.find(item => item.own === courseId && item.id === el.dataset.vid);
+    if (!video) return;
+    const confirmed = await ask({
+      title: '刪除課節？', danger: true, okText: '確認刪除', api: 'course.lesson.delete',
+      body: `「${esc(video.title)}」會從這門課移除，學生將無法在課程中播放。原始影片檔與 YouTube 影片會保留。`,
+    });
+    if (!confirmed) return;
+    try {
+      await call('course.lesson.delete', { params: { courseId, videoId: video.id } });
+      replaceCourseVideos(courseId, state.videos.filter(item => item.own === courseId && item.id !== video.id));
+      closeDlg();
+      rerender();
+      toast('課節已刪除', 'ok');
+    } catch (error) { toast(error.message, 'bad'); }
+  },
   'course-edit': el => openCourseDlg(el.dataset.id),
   'course-exp': el => run(el, async () => {
     const id = el.dataset.id;

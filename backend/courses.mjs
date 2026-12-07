@@ -42,7 +42,7 @@ export async function accessibleCourse(db, user, slug) {
 export async function canWatchFile(db, user, source) {
   const result = await db.query(`
     SELECT 1 FROM lessons l JOIN courses c ON c.id = l.course_id
-    WHERE ${allowed} AND l.payload->>'video' = $3 LIMIT 1
+    WHERE ${allowed} AND l.deleted_at IS NULL AND l.payload->>'video' = $3 LIMIT 1
   `, [user.id, user.role, source]);
   return result.rows.length > 0;
 }
@@ -51,7 +51,7 @@ export async function studentCatalog(db, user, slug = null) {
   const { rows } = await db.query(`
     SELECT c.id, c.slug, c.title, c.description, c.category, c.provider, c.hidden_from_catalog,
       l.id AS lesson_id, l.payload, l.segments, l.estimated, p.last_played_at, p.completed_at, f.course_id IS NOT NULL AS saved
-    FROM courses c LEFT JOIN lessons l ON l.course_id = c.id
+    FROM courses c LEFT JOIN lessons l ON l.course_id = c.id AND l.deleted_at IS NULL
     LEFT JOIN lesson_progress p ON p.lesson_id = l.id AND p.student_id = $1
     LEFT JOIN saved_courses f ON f.course_id = c.id AND f.student_id = $1
     WHERE ${allowed} AND ($3::text IS NULL OR c.slug = $3)
@@ -90,7 +90,7 @@ async function teacherCourse(db, user, courseId) {
 
 async function listing(db, user) {
   const { rows } = await db.query(`
-    SELECT c.*, (SELECT count(*) FROM lessons WHERE course_id = c.id) AS lesson_count
+    SELECT c.*, (SELECT count(*) FROM lessons WHERE deleted_at IS NULL AND course_id = c.id) AS lesson_count
     FROM courses c WHERE owner_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC, id
   `, [user.id]);
   return rows.map(courseSummary);
@@ -108,7 +108,7 @@ async function saveCourse(db, user, body, course = null) {
     ? await db.query(`
         UPDATE courses SET title = $3, description = $4, status = $5
         WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL
-        RETURNING *, (SELECT count(*) FROM lessons WHERE course_id = courses.id) AS lesson_count
+        RETURNING *, (SELECT count(*) FROM lessons WHERE deleted_at IS NULL AND course_id = courses.id) AS lesson_count
       `, values)
     : await db.query(`
         INSERT INTO courses(id, owner_id, slug, title, description, status, provider)
@@ -121,7 +121,7 @@ async function saveCourse(db, user, body, course = null) {
 async function teacherLessons(db, courseId) {
   const { rows } = await db.query(`
     SELECT id, payload, jsonb_array_length(segments) AS segment_count, created_at
-    FROM lessons WHERE course_id = $1 ORDER BY position
+    FROM lessons WHERE deleted_at IS NULL AND course_id = $1 ORDER BY position
   `, [courseId]);
   return rows.map(row => ({
     id: row.id, title: row.payload.title, own: courseId, on: [courseId],
@@ -166,8 +166,8 @@ async function addLesson(db, course, body) {
 async function roster(db, courseId) {
   const { rows } = await db.query(`
     SELECT e.id, e.status, u.email, u.display_name AS name,
-      (SELECT count(*) FROM lessons WHERE course_id = e.course_id) AS total,
-      (SELECT count(*) FROM lesson_progress p JOIN lessons l ON l.id = p.lesson_id
+      (SELECT count(*) FROM lessons WHERE deleted_at IS NULL AND course_id = e.course_id) AS total,
+      (SELECT count(*) FROM lesson_progress p JOIN lessons l ON l.id = p.lesson_id AND l.deleted_at IS NULL
        WHERE l.course_id = e.course_id AND p.student_id = e.student_id AND p.completed_at IS NOT NULL) AS completed
     FROM enrollments e JOIN users u ON u.id = e.student_id
     WHERE e.course_id = $1 ORDER BY e.status, u.display_name, e.id
@@ -259,7 +259,7 @@ export async function courseApi(db, user, method, path, body, url) {
     const written = await db.query(`
       INSERT INTO lesson_progress(student_id, lesson_id, completed_at)
       SELECT $1, l.id, CASE WHEN $4 THEN now() END
-      FROM courses c JOIN lessons l ON l.course_id = c.id
+      FROM courses c JOIN lessons l ON l.course_id = c.id AND l.deleted_at IS NULL
       WHERE ${allowed} AND l.id = $3
       ON CONFLICT(student_id, lesson_id) DO UPDATE
       SET last_played_at = now(), completed_at = COALESCE(lesson_progress.completed_at, EXCLUDED.completed_at)
@@ -288,6 +288,16 @@ export async function courseApi(db, user, method, path, body, url) {
     await db.query('UPDATE courses SET deleted_at = now() WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL',
       [courseId, user.id]);
     return { status: 204 };
+  }
+  if (section === 'videos' && itemId && method === 'DELETE') {
+    if (!uuid.test(itemId)) return error(404, 'LESSON_NOT_FOUND', '找不到這個課節。');
+    const result = await db.query(
+      `UPDATE lessons l SET deleted_at = now()
+       FROM courses c WHERE l.id = $1 AND l.course_id = c.id AND c.id = $2
+         AND c.owner_id = $3 AND c.deleted_at IS NULL AND l.deleted_at IS NULL RETURNING l.id`,
+      [itemId, courseId, user.id],
+    );
+    return result.rows.length ? { status: 204 } : error(404, 'LESSON_NOT_FOUND', '找不到這個課節。');
   }
   if (section === 'videos' && !itemId) {
     if (method === 'GET') return ok(await teacherLessons(db, courseId));

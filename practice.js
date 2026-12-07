@@ -146,6 +146,8 @@ function initPractice(course, lesson) {
   const options = document.querySelector('#practice-options');
   const feedback = document.querySelector('#practice-feedback');
   const action = document.querySelector('#practice-action');
+  action.disabled = !topics.length;
+  if (action.disabled) info.textContent = '本集練習題整理中。';
   const interestKey = 'focusflow.practice.topics.' + course.id;
   let interests = {};
   function readInterests() {

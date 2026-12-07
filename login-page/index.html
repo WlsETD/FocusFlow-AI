@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>登入 / 註冊 · FocusFlow AI</title>
+<style>
+  :root {
+    /* 取自山湖低多邊形插圖的紫色調 */
+    --violet-800: #3f1a72;
+    --violet-700: #5a2a9a;
+    --violet-600: #7a3fc4;
+    --violet-300: #c9a4ef;
+    --surface: #f6f2fc;
+    --text: #24113f;
+    --muted: #7d6d96;
+    --ease: cubic-bezier(.65, 0, .25, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* 卡片四周留白：上下約 4vmin、左右約 12vw，視窗再大也不會貼邊滿版 */
+    padding: clamp(14px, 4vmin, 48px) clamp(22px, 12vw, 220px);
+    /* 網頁標準字體：系統內建字型，不載入外部字型 */
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", Roboto, Arial, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1200px 700px at 75% 20%, #b77de6 0%, transparent 60%),
+      linear-gradient(140deg, #6a34b0 0%, #8a4fcf 45%, #4a2088 100%);
+  }
+
+  /* 卡片配合視窗縮放，空間不足時可在表單面板內捲動。 */
+  .card {
+    --u: 1cqh;
+    --pad: clamp(8px, 2.2cqh, 18px);
+    position: relative;
+    width: min(1290px, 100%);
+    height: min(808px, 100%);
+    container-type: size;
+    overflow: hidden;
+    background: var(--surface);
+    border-radius: clamp(20px, 5.4cqh, 44px);
+    box-shadow:
+      0 40px 80px -20px rgba(36, 10, 80, .55),
+      0 12px 24px -8px rgba(36, 10, 80, .3);
+  }
+
+  /* ---------- 表單面板（登入在左、註冊在右） ---------- */
+  .panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50%;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-block: var(--pad);
+    overflow: auto;
+    transition: opacity .45s var(--ease), visibility .45s;
+  }
+  .panel-login { left: 0; }
+  .panel-register { right: 0; opacity: 0; visibility: hidden; }
+
+  .card.is-register .panel-login { opacity: 0; visibility: hidden; }
+  .card.is-register .panel-register { opacity: 1; visibility: visible; transition-delay: .15s; }
+
+  .form { width: clamp(220px, 68%, 360px); margin-block: auto; }
+
+  .form h1 {
+    font-size: max(20px, calc(4.5 * var(--u)));
+    font-weight: 600;
+    text-align: center;
+    margin-bottom: calc(4 * var(--u));
+  }
+
+  .tagline {
+    font-size: max(12px, calc(1.7 * var(--u)));
+    font-weight: 600;
+    margin-bottom: calc(1.5 * var(--u));
+  }
+
+  .field { position: relative; margin-bottom: calc(2.6 * var(--u)); }
+
+  .pending-fields { min-width: 0; border: 0; }
+  .role-field label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: max(13px, calc(1.7 * var(--u)));
+    font-weight: 600;
+  }
+  .field input, .field select {
+    width: 100%;
+    height: max(38px, calc(7.4 * var(--u)));
+    padding: 0 48px 0 20px;
+    border: 1.5px solid transparent;
+    border-radius: 12px;
+    background: #fff;
+    font: inherit;
+    font-size: max(14px, calc(1.9 * var(--u)));
+    color: var(--text);
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .field input::placeholder { color: var(--muted); }
+  .field select { padding-right: 12px; }
+  .field input:focus, .field select:focus {
+    border-color: var(--violet-300);
+    box-shadow: 0 0 0 4px rgba(146, 87, 214, .14);
+  }
+
+  .toggle-pw {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  .toggle-pw:enabled:hover { color: var(--violet-600); }
+
+  .recovery {
+    display: block;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: max(12px, calc(1.5 * var(--u)));
+    color: var(--muted);
+    margin: calc(-1 * var(--u)) 0 calc(2.6 * var(--u)) auto;
+  }
+
+  .btn-primary {
+    width: 100%;
+    height: max(40px, calc(7.4 * var(--u)));
+    border: 0;
+    border-radius: 10px;
+    font: inherit;
+    font-size: max(14px, calc(2 * var(--u)));
+    font-weight: 600;
+    color: #fff;
+    background: linear-gradient(135deg, var(--violet-600), var(--violet-700));
+    box-shadow: 0 16px 28px -10px rgba(90, 42, 154, .6);
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s, filter .15s;
+  }
+  .btn-primary:enabled:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-primary:enabled:active { transform: translateY(1px); box-shadow: 0 8px 16px -8px rgba(90, 42, 154, .6); }
+  .panel-register .btn-primary { margin-top: calc(2 * var(--u)); }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: calc(5 * var(--u)) 12px calc(4 * var(--u));
+    font-size: max(12px, calc(1.7 * var(--u)));
+    color: var(--muted);
+  }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #e2d8f0; }
+
+  .socials { display: flex; justify-content: center; gap: 28px; }
+  .social {
+    width: max(56px, calc(9.6 * var(--u)));
+    height: max(34px, calc(5.8 * var(--u)));
+    display: grid;
+    place-items: center;
+    border: 1.5px solid #ece4f7;
+    border-radius: 10px;
+    background: transparent;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .social svg { width: max(18px, calc(3 * var(--u))); height: auto; }
+  .social:enabled:hover {
+    background: #fff;
+    border-color: #fff;
+    transform: scale(1.12);
+    box-shadow: 0 10px 22px -8px rgba(58, 26, 110, .3);
+  }
+  .form :is(button, input):disabled { cursor: default; }
+  .form :is(.btn-primary, .social):disabled { opacity: .55; }
+
+  .switch {
+    text-align: center;
+    margin-top: calc(3.6 * var(--u));
+    font-size: max(12px, calc(1.7 * var(--u)));
+    color: var(--muted);
+  }
+  .switch button {
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--violet-600);
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+  }
+  .switch button:hover { text-decoration: underline; }
+
+  /* ---------- 滑動的插圖 ---------- */
+  .art {
+    position: absolute;
+    top: var(--pad);
+    bottom: var(--pad);
+    left: calc(50% + var(--pad) / 2);
+    right: var(--pad);
+    border-radius: clamp(14px, 4cqh, 32px);
+    overflow: hidden;
+    background: var(--violet-700);
+    transition: transform .8s var(--ease);
+    z-index: 2;
+  }
+  /* 兩張插圖疊在一起，滑動到註冊區後淡入夕陽那張 */
+  .art-img {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-repeat: no-repeat;
+    transition: opacity .9s ease .55s; /* 等插圖滑到定位才開始淡出入，來回都一樣 */
+  }
+  .art-img.moon { background-image: url("bg.webp"); background-position: center 62%; }
+  .art-img.sunset { background-image: url("bg-sunset.webp"); background-position: center 62%; opacity: 0; }
+  .card.is-register .art-img.sunset { opacity: 1; }
+  .card.is-register .art-img.moon { opacity: 0; }
+  /* 按下註冊：插圖由右滑到左 */
+  .card.is-register .art { transform: translateX(calc(-100% - var(--pad))); }
+
+  .art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(43, 16, 80, .55) 0%, rgba(43, 16, 80, 0) 42%);
+    pointer-events: none;
+  }
+
+  .art-caption {
+    position: absolute;
+    left: 7%;
+    right: 7%;
+    bottom: calc(6 * var(--u));
+    z-index: 1;
+    color: #fff;
+  }
+  .art-caption p {
+    font-size: max(14px, calc(2.7 * var(--u)));
+    letter-spacing: .5px;
+    margin-bottom: calc(4 * var(--u));
+    text-shadow: 0 2px 12px rgba(43, 16, 80, .45);
+    transition: opacity .3s;
+  }
+
+  .nav { display: flex; gap: 20px; }
+  .nav button {
+    width: max(26px, calc(4 * var(--u)));
+    height: max(26px, calc(4 * var(--u)));
+    display: grid;
+    place-items: center;
+    border: 1.5px solid rgba(255, 255, 255, .85);
+    border-radius: 50%;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .nav button:hover { background: rgba(255, 255, 255, .18); }
+  .nav svg { width: 55%; height: 55%; }
+
+  /* ---------- 窄螢幕／直式：插圖在上，表單在下 ---------- */
+  @media (max-width: 760px), (max-aspect-ratio: 1/1) {
+    .card { --u: .9cqh; }
+    body { padding-inline: clamp(16px, 6vw, 48px); }
+
+    .art {
+      left: var(--pad);
+      right: var(--pad);
+      bottom: auto;
+      height: 20%;
+      transition: none;
+    }
+    .card.is-register .art { transform: none; }
+    .art-img { transition-delay: 0s; }
+
+    .panel {
+      top: calc(20% + var(--pad));
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+    }
+    .panel-register { right: 0; }
+    .form { width: clamp(220px, 76%, 340px); }
+    .form h1 { margin-bottom: calc(4 * var(--u)); }
+    .divider { margin: calc(3.4 * var(--u)) 12px calc(2.6 * var(--u)); }
+    .art-caption { bottom: 14%; }
+    .art-caption p { margin-bottom: calc(1.5 * var(--u)); }
+  }
+
+  /* 矮視窗優先保留身分選擇和表單操作。 */
+  /* 依「卡片」實際高度判斷（不是視窗高度），避免視窗還放得下卻被提早隱藏 */
+  @container (max-height: 400px) {
+    .divider, .socials { display: none; }
+  }
+  @container (max-height: 330px) {
+    .form h1 { display: none; }
+    .nav { display: none; }
+  }
+</style>
+</head>
+<body>
+  <main class="card" id="card">
+
+    <!-- 登入（左） -->
+    <section class="panel panel-login" id="panelLogin">
+      <form class="form" id="loginForm">
+        <h1>歡迎回來！</h1>
+        <p class="tagline">帳號登入準備中，請先選擇身分體驗。</p>
+
+        <fieldset class="pending-fields" disabled aria-label="帳號登入欄位">
+          <div class="field">
+            <input type="email" placeholder="Email" autocomplete="email" aria-label="Email">
+          </div>
+          <div class="field">
+            <input type="password" placeholder="密碼" autocomplete="current-password" aria-label="密碼">
+            <button type="button" class="toggle-pw" aria-label="顯示密碼"></button>
+          </div>
+          <button type="button" class="recovery">忘記密碼？</button>
+        </fieldset>
+        <div class="field role-field">
+          <label for="loginRole">身分</label>
+          <select id="loginRole" required>
+            <option value="">請選擇身分</option>
+            <option value="student">學生</option>
+            <option value="teacher">老師</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn-primary">繼續</button>
+
+        <div class="divider">社群登入準備中</div>
+        <div class="socials">
+          <button type="button" class="social" aria-label="使用 Google 登入" disabled>
+            <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+          </button>
+          <button type="button" class="social" aria-label="使用 Apple 登入" disabled>
+            <svg viewBox="0 0 24 24" fill="#111"><path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.11 8.79.73 1.06 1.6 2.25 2.75 2.2 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.88.69 1.19-.02 1.94-1.08 2.67-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.32-.89-2.35-3.54zM14.2 6.13c.61-.74 1.02-1.76.91-2.78-.88.04-1.94.59-2.57 1.32-.56.65-1.06 1.69-.93 2.69.98.08 1.98-.5 2.59-1.23z"/></svg>
+          </button>
+          <button type="button" class="social" aria-label="使用 Facebook 登入" disabled>
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path fill="#fff" d="M15.12 15.47l.53-3.47h-3.33V9.75c0-.95.47-1.88 1.95-1.88h1.51V4.92s-1.37-.23-2.68-.23c-2.74 0-4.53 1.66-4.53 4.66V12H5.53v3.47h3.04V24a12.1 12.1 0 0 0 3.75 0v-8.53h2.8z"/></svg>
+          </button>
+        </div>
+
+        <p class="switch">還沒有帳號？<button type="button" data-mode="register">註冊</button></p>
+      </form>
+    </section>
+
+    <!-- 註冊（右，原本被插圖蓋住） -->
+    <section class="panel panel-register" id="panelRegister" inert>
+      <form class="form">
+        <h1>建立帳號</h1>
+        <p class="tagline">帳號註冊準備中。</p>
+
+        <fieldset class="pending-fields" disabled aria-label="帳號註冊欄位">
+          <div class="field">
+            <input type="text" placeholder="暱稱" autocomplete="nickname" aria-label="暱稱">
+          </div>
+          <div class="field">
+            <input type="email" placeholder="Email" autocomplete="email" aria-label="Email">
+          </div>
+          <div class="field">
+            <input type="password" placeholder="密碼" autocomplete="new-password" aria-label="密碼">
+            <button type="button" class="toggle-pw" aria-label="顯示密碼"></button>
+          </div>
+          <div class="field">
+            <input type="password" placeholder="確認密碼" autocomplete="new-password" aria-label="確認密碼">
+            <button type="button" class="toggle-pw" aria-label="顯示密碼"></button>
+          </div>
+          <button type="submit" class="btn-primary">註冊</button>
+        </fieldset>
+
+        <p class="switch">已經有帳號？<button type="button" data-mode="login">登入</button></p>
+      </form>
+    </section>
+
+    <!-- 滑動插圖 -->
+    <aside class="art" aria-label="山湖插圖">
+      <div class="art-img moon"></div>
+      <div class="art-img sunset"></div>
+      <div class="art-caption">
+        <p id="caption">月光下的山湖，等你歸來。</p>
+        <div class="nav">
+          <button type="button" id="prev" aria-label="上一則">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          </button>
+          <button type="button" id="next" aria-label="下一則">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+<script>
+  const card = document.getElementById('card');
+  const panels = { login: document.getElementById('panelLogin'), register: document.getElementById('panelRegister') };
+  const loginRole = document.getElementById('loginRole');
+
+  document.getElementById('loginForm').addEventListener('submit', event => {
+    event.preventDefault();
+    if (loginRole.value === 'student') {
+      window.location.assign('../index.html');
+    } else if (loginRole.value === 'teacher') {
+      window.location.assign('../Teacher/index.html');
+    }
+  });
+
+  // 登入 <-> 註冊：插圖滑動、面板淡入淡出
+  function setMode(mode) {
+    const reg = mode === 'register';
+    card.classList.toggle('is-register', reg);
+    panels.login.inert = reg;
+    panels.register.inert = !reg;
+    // 插圖滑動到一半時換標語（淡出再淡入）
+    const capEl = document.getElementById('caption');
+    capEl.style.opacity = 0;
+    setTimeout(() => {
+      lines = captions[mode]; i = 0;
+      capEl.textContent = lines[0]; capEl.style.opacity = 1;
+    }, 450);
+    setTimeout(() => {
+      const first = panels[mode].querySelector('select:enabled, input:enabled, button:enabled');
+      if (first) first.focus({ preventScroll: true });
+    }, 500);
+  }
+  document.querySelectorAll('[data-mode]').forEach(b =>
+    b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+  // 密碼顯示切換（每個密碼欄各一顆）
+  const EYE_OFF = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
+  const EYE_ON = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+  const icon = p => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  document.querySelectorAll('.toggle-pw').forEach(btn => {
+    const input = btn.parentElement.querySelector('input');
+    btn.innerHTML = icon(EYE_OFF);
+    btn.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.innerHTML = icon(show ? EYE_ON : EYE_OFF);
+      btn.setAttribute('aria-label', show ? '隱藏密碼' : '顯示密碼');
+    });
+  });
+
+  // 插圖標語輪播
+  const captions = {
+    login: ['月光下的山湖，等你歸來。', '每一段旅程，都從這裡出發。', '今天想探索哪門課？'],
+    register: ['夕陽落下的地方，是新旅程的起點。', '留下名字，讓晚霞記住你。', '加入我們，一起走進黃昏的山湖。']
+  };
+  let lines = captions.login;
+  let i = 0;
+  const cap = document.getElementById('caption');
+  const step = d => {
+    i = (i + d + lines.length) % lines.length;
+    cap.style.opacity = 0;
+    setTimeout(() => { cap.textContent = lines[i]; cap.style.opacity = 1; }, 250);
+  };
+  document.getElementById('prev').onclick = () => step(-1);
+  document.getElementById('next').onclick = () => step(1);
+</script>
+</body>
+</html>

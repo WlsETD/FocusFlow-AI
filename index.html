@@ -5,76 +5,305 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>課程總覽 · FocusFlow AI</title>
   <style>
-    :root { color-scheme: light; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; color: #192d2a; background: #f5f7f2; }
+    :root {
+      --sidebar-width: clamp(248px, 27vw, 340px);
+      --sidebar-motion: 240ms;
+      --layout-gap: clamp(18px, 2vw, 32px);
+      --content-max-width: 1188px;
+      color-scheme: light; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      color: #192d2a; background: #f5f7f2; scrollbar-gutter: stable;
+    }
     * { box-sizing: border-box; }
     body { margin: 0; }
-    .wrap { width: min(1160px, 92%); margin-inline: auto; }
-    header { color: white; background: #183e35; }
+    .wrap { width: 100%; margin-inline: auto; }
+    header, .overview-layout {
+      display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+      column-gap: var(--layout-gap); padding-inline-end: var(--layout-gap);
+    }
+    header { position: sticky; inset-block-start: 0; z-index: 5; color: white; background: #183e35; }
     .bar, .brand, .tabs, .actions, .meta { display: flex; align-items: center; }
-    .bar { min-height: 62px; justify-content: space-between; gap: 14px; }
-    .brand { gap: 12px; font: 700 21px/1.2 system-ui, sans-serif; letter-spacing: -.6px; }
-    .mark { width: 26px; height: 23px; border-block: 5px solid #b7e68d; transform: skew(-16deg); }
-    .mark::after { content: ""; display: block; width: 18px; margin-top: 4px; border-top: 5px solid #b7e68d; }
-    main { padding-block: clamp(28px, 4vw, 54px); }
-    h1 { margin: 0; font-size: clamp(32px, 4vw, 46px); letter-spacing: -.04em; }
+    .bar { grid-column: 2; min-height: 62px; justify-content: space-between; gap: 14px; }
+    .bar, .overview-heading, .overview-contents {
+      width: min(100%, var(--content-max-width)); justify-self: center;
+    }
+    .brand {
+      position: absolute; inset-inline-start: 3px; inset-block-start: 50%; transform: translateY(-50%);
+      gap: 3px;
+      font: 700 21px/1.2 system-ui, sans-serif; letter-spacing: -.6px;
+    }
+    .brand .sidebar-toggle {
+      display: grid; place-items: center; flex: none; width: 44px; min-height: 44px;
+      padding: 0; border: 0; background: transparent;
+    }
+    .brand .sidebar-toggle:hover { background: #315a4f; }
+    .brand .brand-top {
+      padding: 0 5px 0 0; border: 0; color: inherit; background: transparent;
+      font: inherit; letter-spacing: inherit; white-space: nowrap;
+    }
+    .brand button:focus-visible { outline-color: #b7e68d; outline-offset: -2px; }
+    .mark {
+      width: 26px; height: 23px; border-block: 5px solid #b7e68d; transform: skew(-16deg);
+      transition: transform var(--sidebar-motion) ease;
+    }
+    .mark::after {
+      content: ""; display: block; width: 18px; margin-top: 4px; border-top: 5px solid #b7e68d;
+      transition: width var(--sidebar-motion) ease;
+    }
+    .sidebar-toggle[aria-expanded="false"] .mark { transform: skew(0); }
+    .sidebar-toggle[aria-expanded="false"] .mark::after { width: 26px; }
+    .overview-layout {
+      grid-template-areas: "sidebar heading" "sidebar contents";
+      grid-template-rows: auto 1fr;
+      padding-block: 16px 12px;
+    }
+    .overview-heading { grid-area: heading; }
+    .overview-contents { grid-area: contents; }
+    .course-sidebar {
+      grid-area: sidebar;
+      position: sticky; top: calc(var(--header-offset, 62px) + 16px); align-self: start;
+      display: flex; flex-direction: column; gap: 24px;
+      min-height: calc(100dvh - 100px); padding: 16px;
+      border: 1px solid #c9d7cd; border-radius: 0 15px 15px 0; background: #fff;
+      font-size: 18px; line-height: 1.5;
+      transition: transform var(--sidebar-motion) ease, opacity var(--sidebar-motion) ease, visibility 0s;
+    }
+    .course-sidebar[inert] {
+      transform: translateX(-100%); opacity: 0; visibility: hidden;
+      transition-delay: 0s, 0s, var(--sidebar-motion);
+    }
+    .sidebar-nav, .sidebar-actions { display: grid; gap: 7px; }
+    .sidebar-actions { margin-top: auto; }
+    .sidebar-student {
+      grid-column: 1 / -1; margin: 0 0 5px; padding: 4px 15px 14px;
+      border-bottom: 1px solid #dce6de; color: #385b4d;
+    }
+    .sidebar-student strong { color: #254e40; }
+    .sidebar-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; min-height: 48px; padding: 10px 15px;
+      border: 1px solid transparent; border-radius: 8px;
+      color: #254e40; background: transparent; font: inherit; font-weight: 700;
+      text-align: start; text-decoration: none; cursor: pointer;
+    }
+    .sidebar-item:hover { background: #edf4eb; }
+    .sidebar-item[aria-current="page"] {
+      color: #165e4e; border-color: #c3dbcc; background: #e6f2e9;
+    }
+    .sidebar-item[aria-current="page"]::after {
+      content: ""; width: 4px; height: 18px; flex: none; border-radius: 3px; background: #165e4e;
+    }
+    .sidebar-disclosure > summary { list-style: none; }
+    .sidebar-disclosure > summary::-webkit-details-marker { display: none; }
+    .sidebar-disclosure > summary::after {
+      content: ""; width: 7px; height: 7px; flex: none; margin-inline-end: 2px;
+      border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+    }
+    .sidebar-disclosure[open] > summary::after { transform: rotate(225deg); }
+    .sidebar-line-entry { display: grid; gap: 6px; padding: 4px 12px 8px; }
+    .sidebar-line-entry textarea {
+      width: 100%; min-height: 76px; padding: 8px 10px; resize: vertical;
+      border: 1px solid #91ad9e; border-radius: 8px; background: #fff; color: #192d2a;
+      font: inherit; font-size: 16px;
+    }
+    .sidebar-line-send { justify-self: end; font-size: 16px; }
+    .sidebar-line-entry p { margin: 0; color: #385b4d; font-size: 16px; }
+    .sidebar-logout { border-color: #b9cfc2; }
+    h1 { margin: 0; font-size: clamp(32px, 4vw, 46px); line-height: 1.15; letter-spacing: -.04em; }
     .intro, .description { color: #50655c; line-height: 1.7; }
-    .intro { margin: 8px 0 22px; }
-    .tabs { gap: 10px; padding-bottom: 13px; margin-bottom: 22px; border-bottom: 1px solid #cbd8cf; flex-wrap: wrap; }
+    .intro { margin: 6px 0 12px; }
+    .tabs { gap: 10px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid #cbd8cf; flex-wrap: wrap; }
     button, .enter { min-height: 44px; padding: 9px 14px; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer; }
     button { color: #254e40; background: white; border: 1px solid #b9cfc2; }
     button:hover { background: #edf4eb; }
-    .tabs button[aria-pressed="true"], .enter { background: #165e4e; color: white; border-color: #165e4e; }
+    .tabs button[aria-pressed="true"], .course-pagination [aria-current="page"], .enter {
+      background: #165e4e; color: white; border-color: #165e4e;
+    }
     .tabs span { font: 600 13px system-ui, sans-serif; margin-left: 5px; }
     :focus-visible { outline: 3px solid #297abd; outline-offset: 3px; }
     .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+    #catalog { row-gap: 16px; }
+    .grid[hidden] { display: none; }
+    .course-pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
+    .course-pagination[hidden] { display: none; }
+    .course-pagination button { min-width: 44px; padding-inline: 10px; }
     .course { display: flex; flex-direction: column; overflow: hidden; background: white; border: 1px solid #c9d7cd; border-radius: 15px; }
     .cover {
-      height: 122px; position: relative; display: grid; place-items: center; isolation: isolate;
-      background-color: var(--cover-color);
+      height: clamp(68px, 9.2dvh, 94px); position: relative; display: grid; place-items: center; isolation: isolate;
+      background-color: var(--cover-color, #315a4f);
       background-image: linear-gradient(#ffffff16 1px, transparent 1px), linear-gradient(90deg,#ffffff16 1px, transparent 1px);
       background-size: 22px 22px; overflow: hidden;
     }
     .symbol { color: #fff; font: 700 32px/1 Consolas, monospace; padding: 12px 18px; border: 2px solid #ffffffaa; border-radius: 9px; background: #ffffff0b; }
     .python-intro { --cover-color: #245545; }
-    .python-drinks { --cover-color: #94643e; }
     .html { --cover-color: #446785; }
     .css { --cover-color: #705e81; }
-    .database { --cover-color: #466e6b; }
+    .javascript { --cover-color: #805c25; }
+    .javascript .symbol { color: #fff0aa; border-color: #fff0aaaa; }
     .charts { --cover-color: #7c704c; }
-    .cup { width: 45px; height: 51px; border: 3px solid #ffe4bf; border-radius: 4px 4px 12px 12px; background: linear-gradient(0deg,#edb87a 52%,transparent 52%); transform: rotate(6deg); }
-    .cup::before { content: ""; position: absolute; height: 19px; width: 3px; background: #ffe4bf; top: -21px; right: 7px; transform: rotate(15deg); }
+    .canva { --cover-color: #316f73; }
+    .canva .symbol { color: #f0fffd; border-color: #b0e9deaa; font-family: system-ui, sans-serif; }
     .swatches { display: flex; transform: rotate(-7deg); }
     .swatches i { width: 30px; height: 48px; border: 2px solid #fff9; border-radius: 6px; margin: 2px; background: #e9c899; }
     .swatches i:nth-child(2) { background: #d596a2; } .swatches i:last-child { background: #afa4d6; }
-    .table-icon { width: 76px; height: 48px; border: 2px solid #daf0df; border-radius: 5px; background: repeating-linear-gradient(0deg,transparent 0 12px,#daf0df 12px 14px),linear-gradient(90deg,transparent 31%,#daf0df 31% 34%,transparent 34%); }
     .bars { display: flex; align-items: end; gap: 6px; height: 55px; border-bottom: 2px solid #fff1c9; padding: 0 5px 3px; }
     .bars i { width: 12px; height: 20px; background: #f3d9a8; border-radius: 2px; } .bars i:nth-child(2) { height: 38px; } .bars i:last-child { height: 48px; }
-    .body { padding: 19px 20px 20px; display: flex; flex: 1; flex-direction: column; }
+    .body { padding: 14px 20px 16px; display: flex; flex: 1; flex-direction: column; }
     .meta { justify-content: space-between; gap: 6px; font-size: 13px; color: #56685e; }
     .available { color: #12634d; font-weight: 700; }
     h2 { font-size: 22px; letter-spacing: -.02em; margin: 9px 0 0; }
+    .course h2 { margin-top: 6px; }
     h2 a { color: inherit; text-decoration: none; } h2 a:hover { text-decoration: underline; }
-    .description { margin: 6px 0 18px; }
+    .description { margin: 5px 0 12px; line-height: 1.55; }
     .actions { margin-top: auto; gap: 8px; flex-wrap: wrap; }
     .enter { display: inline-flex; align-items: center; text-decoration: none; }
     .save[aria-pressed="true"] { background: #edf4eb; }
     .empty { color: #50655c; line-height: 1.8; }
-    @media (max-width: 940px) { .grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+    @media (min-width: 1091px) and (max-height: 800px) {
+      .overview-layout { padding-block-start: 12px; }
+      h1 { font-size: 40px; }
+      .intro { margin: 4px 0 8px; }
+      .tabs { padding-bottom: 6px; margin-bottom: 8px; }
+      #catalog { row-gap: 12px; }
+      .cover { height: 60px; }
+      .body { padding-block: 10px; }
+      .description { margin-bottom: 8px; }
+    }
+    @media (max-width: 1090px) { .grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+    @media (max-width: 850px) {
+      .wrap { width: 92%; }
+      header { display: block; padding-inline-end: 0; }
+      header .bar { width: calc(100% - 24px); }
+      .brand { position: static; transform: none; margin-inline-start: -9px; }
+      .overview-layout {
+        width: 100%;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "heading" "contents";
+        padding-inline: 4%;
+      }
+      .course-sidebar {
+        grid-area: auto; position: fixed; z-index: 4;
+        inset-block-start: calc(var(--header-offset, 62px) + 8px); inset-inline-start: 0;
+        width: min(330px, 86vw); min-height: 0; max-height: 60dvh; overflow-y: auto;
+        gap: 12px; margin: 0; padding: 10px; box-shadow: 0 10px 24px #183e352b;
+      }
+      .sidebar-nav, .sidebar-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sidebar-disclosure[open] { grid-column: 1 / -1; }
+      .sidebar-item { padding-inline: 11px; }
+    }
     @media (max-width: 610px) { .grid { grid-template-columns: 1fr; gap: 16px; } .cover { height: 104px; } }
+    @media (prefers-reduced-motion: reduce) {
+      .course-sidebar, .course-sidebar[inert], .mark, .mark::after { transition: none; }
+    }
   </style>
-  <link rel="stylesheet" href="student-menu.css">
+  <link rel="stylesheet" href="student-menu.css?v=study-cards">
+  <link rel="stylesheet" href="issue-report.css">
 </head>
 <body>
-  <header><div class="wrap bar"><div class="brand"><span class="mark" aria-hidden="true"></span>FocusFlow AI</div><details class="student-menu"><summary>學生學習區</summary></details></div></header>
-  <main class="wrap">
-    <h1>課程總覽</h1>
-    <p class="intro">選一門課開始學習，或將感興趣的課加入「我的課程」。</p>
-    <div class="tabs" role="group" aria-label="顯示課程">
-      <button type="button" id="all" aria-pressed="true">全部課程 <span></span></button>
-      <button type="button" id="mine" aria-pressed="false">我的課程 <span></span></button>
+  <header><div class="wrap bar">
+    <div class="brand">
+      <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-controls="course-sidebar"
+        aria-expanded="true" aria-label="收合側邊欄" title="收合側邊欄">
+        <span class="mark" aria-hidden="true"></span>
+      </button>
+      <button class="brand-top" type="button" aria-label="FocusFlow AI，回到頁首">FocusFlow AI</button>
     </div>
-    <div class="grid" id="catalog"></div>
-    <p class="empty" hidden>你還沒加入課程。點「全部課程」，就能挑選想學的課。</p>
+    <div class="report-header-actions">
+      <button class="report-trigger" type="button" aria-haspopup="dialog"><span class="report-icon" aria-hidden="true"></span>回報問題</button>
+      <details class="student-menu"><summary>學生學習區</summary></details>
+    </div>
+  </div></header>
+  <main class="wrap overview-layout">
+    <div class="overview-heading">
+      <h1 tabindex="-1">課程總覽</h1>
+      <p class="intro">選一門課開始學習，或將感興趣的課加入「我的課程」。</p>
+      <div class="tabs" role="group" aria-label="課程總覽分頁">
+        <button type="button" id="all-tab" aria-pressed="true">課程總覽 <span></span></button>
+        <button type="button" id="mine-tab" aria-pressed="false">我的課程 <span></span></button>
+        <button type="button" id="reels-tab" aria-pressed="false" aria-controls="course-reels">課程 Reels</button>
+        <button type="button" id="study-tab" aria-pressed="false" aria-controls="student-learning">學生學習區</button>
+      </div>
+    </div>
+    <aside class="course-sidebar" id="course-sidebar" aria-label="學生側邊欄">
+      <nav class="sidebar-nav" aria-label="學習導覽">
+        <a class="sidebar-item" href="#all" aria-current="page">課程總覽</a>
+        <a class="sidebar-item" href="#mine">我的課程</a>
+        <a class="sidebar-item" href="#reels">課程 Reels</a>
+        <a class="sidebar-item" href="#study">學生學習區</a>
+        <details class="sidebar-disclosure">
+          <summary class="sidebar-item">LINE 提問</summary>
+          <form class="sidebar-line-entry" id="sidebar-line-form">
+            <textarea rows="3" maxlength="480" required placeholder="輸入你的問題" aria-label="LINE 提問內容"
+              aria-describedby="sidebar-line-status"></textarea>
+            <button class="sidebar-line-send" type="submit" hidden>送出</button>
+            <p id="sidebar-line-status" role="status">LINE 提問尚未串接。</p>
+          </form>
+        </details>
+      </nav>
+      <div class="sidebar-actions">
+        <p class="sidebar-student">學生：<strong>（X）同學</strong></p>
+        <button class="sidebar-item" type="button" data-report-open aria-haspopup="dialog">回報問題</button>
+        <a class="sidebar-item sidebar-logout" href="login-page/index.html">登出</a>
+      </div>
+    </aside>
+    <div class="overview-contents">
+      <section id="course-list" aria-label="課程列表">
+        <div class="grid" id="catalog"></div>
+        <p class="empty" hidden>你還沒加入課程。到「課程總覽」挑選想學的課。</p>
+        <nav class="course-pagination" id="course-pagination" aria-label="課程頁碼" hidden></nav>
+      </section>
+      <section id="course-reels" aria-labelledby="reels-tab" hidden>
+        <p class="empty" id="reels-empty">目前還沒有課程短影片。</p>
+        <div class="grid" id="reels-grid" hidden>
+          <!-- 課程短影片卡片放在這裡。 -->
+        </div>
+      </section>
+      <section class="student-dashboard" id="student-learning" aria-labelledby="student-learning-title" hidden>
+        <div class="student-dashboard-heading">
+          <h2 id="student-learning-title">學習紀錄</h2>
+          <p>紀錄保存在目前使用的瀏覽器。</p>
+        </div>
+        <dl class="student-metrics">
+          <div>
+            <dt>本週提問次數</dt>
+            <dd class="weekly-count">0</dd>
+            <dd class="metric-note">週一至今的 AI 問答提問</dd>
+          </div>
+          <div>
+            <dt>平均完成進度</dt>
+            <dd class="average-progress">—</dd>
+            <dd class="metric-note started-courses">尚未開始課程</dd>
+          </div>
+          <div>
+            <dt>累積提問次數</dt>
+            <dd class="all-questions">0</dd>
+            <dd class="metric-note">此瀏覽器的 AI 問答總次數</dd>
+          </div>
+          <div>
+            <dt>練習題正確率</dt>
+            <dd class="practice-rate">—</dd>
+            <dd class="metric-note practice-attempts">尚無練習紀錄</dd>
+          </div>
+        </dl>
+        <div class="student-dashboard-sections">
+          <section class="study-card" aria-labelledby="course-progress-title">
+            <div class="study-card-heading">
+              <h3 id="course-progress-title">課程進度</h3>
+              <a href="#all">查看全部課程 <span aria-hidden="true">→</span></a>
+            </div>
+            <p class="study-card-note">播完一集後，系統會記錄完成進度。</p>
+            <ul class="student-progress"></ul>
+            <div class="study-progress-empty">
+              <p>你還沒有開始任何課程。</p>
+            </div>
+          </section>
+          <section class="study-card" aria-labelledby="recent-questions-title">
+            <h3 id="recent-questions-title">最近提問</h3>
+            <p class="study-card-note">顯示最近三則 AI 問答提問。</p>
+            <ul class="student-recent"><li>尚無提問紀錄。</li></ul>
+          </section>
+        </div>
+      </section>
+    </div>
   </main>
   <template id="card">
     <article class="course">
@@ -88,38 +317,130 @@
   </template>
   <script src="courses.js"></script>
   <script src="progress.js"></script>
-  <script src="student-menu.js"></script>
+  <script src="student-menu.js?v=study-cards"></script>
+  <script src="issue-report.js"></script>
   <script>
     const catalog = document.querySelector('#catalog');
-    const all = document.querySelector('#all');
-    const mine = document.querySelector('#mine');
+    const overviewTitle = document.querySelector('.overview-heading h1');
+    const pageHeader = document.querySelector('header');
+    const courseList = document.querySelector('#course-list');
+    const courseEmpty = courseList.querySelector('.empty');
+    const coursePagination = document.querySelector('#course-pagination');
+    const all = document.querySelector('#all-tab');
+    const mine = document.querySelector('#mine-tab');
+    const reels = document.querySelector('#reels-tab');
+    const study = document.querySelector('#study-tab');
+    const viewTitles = {
+      '#all': '課程總覽',
+      '#mine': '我的課程',
+      '#reels': '課程 Reels',
+      '#study': '學生學習區'
+    };
+    const studyPanel = document.querySelector('#student-learning');
+    const sidebarViews = document.querySelectorAll('.sidebar-nav a');
+    const sidebarToggle = document.querySelector('#sidebar-toggle');
+    const sidebar = document.querySelector('#course-sidebar');
+    const sidebarOverlaysContent = window.matchMedia('(max-width: 850px)');
+    const lineForm = document.querySelector('#sidebar-line-form');
+    const lineQuestion = lineForm.querySelector('textarea');
+    const lineStatus = lineForm.querySelector('[role="status"]');
+    const reelPanel = document.querySelector('#course-reels');
+    const reelGrid = document.querySelector('#reels-grid');
+    const reelEmpty = document.querySelector('#reels-empty');
     const storageKey = 'focusflow.selectedCourses';
+    const listedCourses = courses.filter(course => !course.hiddenFromCatalog);
+    const coursesPerPage = 6;
+    let coursePage = 1;
     let saved = new Set();
     try {
       const ids = JSON.parse(localStorage.getItem(storageKey));
-      if (Array.isArray(ids)) saved = new Set(ids.filter(id => courses.some(course => course.id === id)));
+      if (Array.isArray(ids)) saved = new Set(ids.filter(id => listedCourses.some(course => course.id === id)));
     } catch { /* 無法存取瀏覽器儲存空間時，仍可在這一頁選課。 */ }
+
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--header-offset', pageHeader.offsetHeight + 'px');
+    }).observe(pageHeader);
+    pageHeader.querySelector('.brand-top').addEventListener('click', () => {
+      if (sidebarOverlaysContent.matches) setSidebarExpanded(false);
+      overviewTitle.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    });
+    function setSidebarExpanded(expanded) {
+      const label = expanded ? '收合側邊欄' : '展開側邊欄';
+      if (!expanded && sidebar.contains(document.activeElement)) {
+        sidebarToggle.focus({ preventScroll: true });
+      }
+      sidebar.inert = !expanded;
+      sidebarToggle.setAttribute('aria-expanded', String(expanded));
+      sidebarToggle.setAttribute('aria-label', label);
+      sidebarToggle.title = label;
+    }
+    sidebarToggle.addEventListener('click', () => setSidebarExpanded(sidebar.inert));
+    const lineDefaultStatus = lineStatus.textContent;
+    lineForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!lineQuestion.value.trim()) {
+        lineStatus.textContent = '請先輸入問題。';
+        lineQuestion.focus();
+        return;
+      }
+      lineStatus.textContent = 'LINE 尚未串接，這則提問未送出。';
+    });
+    lineQuestion.addEventListener('input', () => {
+      lineStatus.textContent = lineDefaultStatus;
+    });
+    lineForm.querySelector('.sidebar-line-send').hidden = false;
+
     const covers = {
       'python-intro': '<span class="symbol">&gt;&gt;&gt;</span>',
-      'python-drinks': '<span class="cup"></span>',
       html: '<span class="symbol">&lt;/&gt;</span>',
       css: '<span class="swatches"><i></i><i></i><i></i></span>',
-      database: '<span class="table-icon"></span>',
-      charts: '<span class="bars"><i></i><i></i><i></i></span>'
+      javascript: '<span class="symbol">JS</span>',
+      charts: '<span class="bars"><i></i><i></i><i></i></span>',
+      canva: '<span class="symbol">Canva</span>'
     };
     function render() {
       const mineOnly = location.hash === '#mine';
-      all.setAttribute('aria-pressed', String(!mineOnly));
+      const reelsOnly = location.hash === '#reels';
+      const studyOnly = location.hash === '#study';
+      const currentView = mineOnly || reelsOnly || studyOnly ? location.hash : '#all';
+      const viewTitle = viewTitles[currentView];
+      overviewTitle.textContent = viewTitle;
+      document.title = viewTitle + ' · FocusFlow AI';
+      for (const link of sidebarViews) {
+        if (link.getAttribute('href') === currentView) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+      all.setAttribute('aria-pressed', String(currentView === '#all'));
       mine.setAttribute('aria-pressed', String(mineOnly));
-      all.querySelector('span').textContent = courses.length;
+      reels.setAttribute('aria-pressed', String(reelsOnly));
+      study.setAttribute('aria-pressed', String(studyOnly));
+      all.querySelector('span').textContent = listedCourses.length;
       mine.querySelector('span').textContent = saved.size;
+      courseList.hidden = reelsOnly || studyOnly;
+      reelPanel.hidden = !reelsOnly;
+      studyPanel.hidden = !studyOnly;
+      if (studyOnly) {
+        refreshStudentMenu();
+        return;
+      }
+      if (reelsOnly) {
+        const hasReels = reelGrid.childElementCount > 0;
+        reelGrid.hidden = !hasReels;
+        reelEmpty.hidden = hasReels;
+        return;
+      }
+
+      const visibleCourses = mineOnly ? listedCourses.filter(course => saved.has(course.id)) : listedCourses;
+      const pageCount = Math.ceil(visibleCourses.length / coursesPerPage);
+      coursePage = Math.min(coursePage, Math.max(1, pageCount));
+      const pageStart = (coursePage - 1) * coursesPerPage;
       catalog.replaceChildren();
-      for (const course of courses) {
-        if (mineOnly && !saved.has(course.id)) continue;
+      for (const course of visibleCourses.slice(pageStart, pageStart + coursesPerPage)) {
         const card = document.querySelector('#card').content.cloneNode(true);
         const cover = card.querySelector('.cover');
         cover.classList.add(course.id);
-        cover.innerHTML = covers[course.id];
+        cover.innerHTML = covers[course.id] ?? '';
         card.querySelector('.category').textContent = course.category;
         const status = card.querySelector('.status');
         const available = Boolean(course.video || course.episodes?.length);
@@ -147,10 +468,31 @@
         save.setAttribute('aria-label', save.textContent + '：' + course.title);
         catalog.append(card);
       }
-      document.querySelector('.empty').hidden = catalog.childElementCount > 0;
+      courseEmpty.hidden = visibleCourses.length > 0;
+      coursePagination.replaceChildren();
+      coursePagination.hidden = pageCount === 0;
+      for (let page = 1; page <= pageCount; page++) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.page = String(page);
+        button.textContent = page;
+        button.setAttribute('aria-label', '第 ' + page + ' 頁');
+        if (page === coursePage) button.setAttribute('aria-current', 'page');
+        coursePagination.append(button);
+      }
     }
     all.onclick = () => { location.hash = 'all'; };
     mine.onclick = () => { location.hash = 'mine'; };
+    reels.onclick = () => { location.hash = 'reels'; };
+    study.onclick = () => { location.hash = 'study'; };
+    coursePagination.addEventListener('click', event => {
+      const button = event.target.closest('[data-page]');
+      if (!button || Number(button.dataset.page) === coursePage) return;
+      coursePage = Number(button.dataset.page);
+      render();
+      overviewTitle.focus({ preventScroll: true });
+      if (overviewTitle.getBoundingClientRect().top < pageHeader.offsetHeight) window.scrollTo(0, 0);
+    });
     catalog.addEventListener('click', event => {
       const button = event.target.closest('.save');
       if (!button) return;
@@ -161,7 +503,12 @@
       render();
       (catalog.querySelector('.save[data-course="' + id + '"]') || catalog.querySelector('.save') || mine).focus();
     });
-    window.addEventListener('hashchange', render);
+    window.addEventListener('hashchange', () => {
+      coursePage = 1;
+      render();
+      if (sidebarOverlaysContent.matches) setSidebarExpanded(false);
+      window.scrollTo(0, 0);
+    });
     window.addEventListener('pageshow', render);
     window.addEventListener('storage', event => {
       if (event.key?.startsWith('focusflow.progress.')) render();

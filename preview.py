@@ -9,7 +9,7 @@ import webbrowser
 
 ROOT = Path(__file__).resolve().parent
 PORT = 8731
-URL = f"http://127.0.0.1:{PORT}/index.html"
+URL = f"http://127.0.0.1:{PORT}/login-page/index.html"
 PROJECT_ID = hashlib.sha256(str(ROOT).encode()).hexdigest()[:16]
 
 

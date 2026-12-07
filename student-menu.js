@@ -1,19 +1,19 @@
-const studentMenu = document.querySelector('.student-menu');
-const studentPanel = document.createElement('div');
-studentPanel.className = 'student-panel';
-studentPanel.innerHTML = `
+const studentMenus = Array.from(document.querySelectorAll('.student-menu'));
+const studentDashboard = document.querySelector('#student-learning');
+const studentPanelTemplate = document.createElement('div');
+studentPanelTemplate.className = 'student-panel';
+studentPanelTemplate.innerHTML = `
   <dl>
-    <div><dt>本週提問次數</dt><dd id="weekly-count"></dd></div>
-    <div><dt>平均完成進度</dt><dd id="average-progress"></dd></div>
-    <div><dt>累積提問次數</dt><dd id="all-questions"></dd></div>
-    <div><dt>練習題正確率</dt><dd id="practice-rate">尚無作答紀錄</dd></div>
+    <div><dt>平均完成進度</dt><dd class="average-progress">尚未開始</dd></div>
+    <div><dt>練習題正確率</dt><dd class="practice-rate">尚未作答</dd></div>
   </dl>
-  <section><h2>課程進度</h2><ul id="student-progress"></ul>
-    <small>播完一集計入完成進度，依已開始的課程取平均。</small></section>
-  <section><h2>最近提問</h2><ul id="student-recent"></ul>
-    <small>只計入你在這個瀏覽器的「AI問答」親自送出的問題。本週從週一算起。</small></section>
-  <section class="line-row"><h2>LINE 提問</h2><p>尚未串接</p></section>`;
-studentMenu.append(studentPanel);
+  <a class="student-panel-link" href="index.html#study">查看學習紀錄 <span aria-hidden="true">→</span></a>`;
+for (const menu of studentMenus) {
+  const panel = studentPanelTemplate.cloneNode(true);
+  menu.append(panel);
+  panel.querySelector('.student-panel-link').addEventListener('click', () => { menu.open = false; });
+  menu.addEventListener('toggle', refreshStudentMenu);
+}
 
 function currentWeek() {
   const monday = new Date();
@@ -76,60 +76,91 @@ function practiceTotals() {
 }
 
 function refreshStudentMenu() {
-  if (!studentMenu.open) return;
-  const stats = questionStats();
-  studentPanel.querySelector('#weekly-count').textContent = stats.weekly + ' 次';
-  studentPanel.querySelector('#all-questions').textContent = stats.total + ' 次';
+  const openMenus = studentMenus.filter(menu => menu.open);
+  const dashboardVisible = studentDashboard && !studentDashboard.hidden;
+  if (!openMenus.length && !dashboardVisible) return;
   const score = practiceTotals();
-  studentPanel.querySelector('#practice-rate').textContent = score.total
-    ? Math.round(100 * score.correct / score.total) + '%（' + score.correct + '／' + score.total + '）'
-    : '尚無作答紀錄';
-  const recent = studentPanel.querySelector('#student-recent');
-  recent.replaceChildren();
-  for (const text of stats.recent.length ? stats.recent : ['尚無提問紀錄']) {
-    const item = document.createElement('li');
-    item.textContent = text;
-    recent.append(item);
+  const rate = score.total ? Math.round(100 * score.correct / score.total) + '%' : '尚未作答';
+  const started = courses.filter(course => !course.hiddenFromCatalog)
+    .map(course => ({ course, progress: readProgress(course) }))
+    .filter(entry => entry.progress).sort((a, b) => b.progress.updated - a.progress.updated)
+    .map(({ course, progress }) => {
+      const total = course.episodes?.length || 1;
+      const completed = Array.isArray(progress.completed) ? progress.completed : [];
+      const count = new Set(completed.filter(episode => Number.isInteger(episode) && episode >= 1 && episode <= total)).size;
+      return { course, progress, total, count };
+    });
+  const average = started.length
+    ? Math.round(started.reduce((sum, { count, total }) => sum + count / total, 0) / started.length * 100) + '%'
+    : '尚未開始';
+  for (const menu of openMenus) {
+    const panel = menu.querySelector('.student-panel');
+    panel.querySelector('.practice-rate').textContent = rate;
+    panel.querySelector('.average-progress').textContent = average;
   }
-  const list = studentPanel.querySelector('#student-progress');
-  list.replaceChildren();
-  const started = courses.map(course => ({ course, progress: readProgress(course) }))
-    .filter(entry => entry.progress).sort((a, b) => b.progress.updated - a.progress.updated);
-  let sum = 0;
-  for (const { course, progress } of started) {
-    const total = course.episodes?.length || 1;
-    const count = progress.completed?.length || 0;
-    sum += count / total;
+  if (!dashboardVisible) return;
+
+  const stats = questionStats();
+  studentDashboard.querySelector('.average-progress').textContent = started.length ? average : '—';
+  studentDashboard.querySelector('.started-courses').textContent = started.length
+    ? '依 ' + started.length + ' 門已開始的課程計算'
+    : '尚未開始課程';
+  studentDashboard.querySelector('.practice-rate').textContent = score.total ? rate : '—';
+  studentDashboard.querySelector('.practice-attempts').textContent = score.total
+    ? '答對 ' + score.correct + '／' + score.total + ' 題'
+    : '尚無練習紀錄';
+  studentDashboard.querySelector('.weekly-count').textContent = stats.weekly.toLocaleString('zh-TW');
+  studentDashboard.querySelector('.all-questions').textContent = stats.total.toLocaleString('zh-TW');
+
+  const progressItems = started.map(({ course, progress, total, count }) => {
     const item = document.createElement('li');
+    const title = document.createElement('h4');
+    title.textContent = course.title;
+    const meter = document.createElement('progress');
+    meter.max = total;
+    meter.value = count;
+    meter.setAttribute('aria-label', course.title + '的完成進度');
+    const actions = document.createElement('div');
+    actions.className = 'study-course-actions';
+    const detail = document.createElement('span');
+    detail.textContent = '已完成 ' + count + '／' + total + ' 集';
     const link = document.createElement('a');
     link.href = 'learn.html?course=' + course.id + '&episode=' + progress.episode;
-    link.textContent = course.title + '・繼續第 ' + progress.episode + ' 集';
-    const detail = document.createElement('small');
-    detail.textContent = '已完成 ' + count + '／' + total + ' 集';
-    item.append(link, detail);
-    list.append(item);
-  }
-  if (!started.length) {
-    const empty = document.createElement('li');
-    empty.textContent = '播放課程影片後，這裡會顯示進度。';
-    list.append(empty);
-  }
-  studentPanel.querySelector('#average-progress').textContent =
-    started.length ? Math.round(sum / started.length * 100) + '%' : '尚未開始';
+    link.textContent = (count === total ? '重看第 ' : '繼續第 ') + progress.episode + ' 集 →';
+    link.setAttribute('aria-label', link.textContent + ' ' + course.title);
+    actions.append(detail, link);
+    item.append(title, meter, actions);
+    return item;
+  });
+  studentDashboard.querySelector('.student-progress').replaceChildren(...progressItems);
+  studentDashboard.querySelector('.study-progress-empty').hidden = Boolean(progressItems.length);
+
+  const recentItems = (stats.recent.length ? stats.recent : ['尚無提問紀錄。']).map(text => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  });
+  studentDashboard.querySelector('.student-recent').replaceChildren(...recentItems);
 }
 
-studentMenu.addEventListener('toggle', refreshStudentMenu);
 document.addEventListener('pointerdown', event => {
-  if (!studentMenu.contains(event.target)) studentMenu.open = false;
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && studentMenu.open) {
-    studentMenu.open = false;
-    studentMenu.querySelector('summary').focus();
+  for (const menu of studentMenus) {
+    if (!menu.contains(event.target)) menu.open = false;
   }
 });
-studentMenu.addEventListener('focusout', event => {
-  if (event.relatedTarget && !studentMenu.contains(event.relatedTarget)) studentMenu.open = false;
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const menu = studentMenus.find(item => item.open && item.contains(event.target))
+    || studentMenus.find(item => item.open);
+  if (!menu) return;
+  menu.open = false;
+  menu.querySelector('summary').focus();
 });
+for (const menu of studentMenus) {
+  menu.addEventListener('focusout', event => {
+    if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+  });
+}
 window.addEventListener('storage', refreshStudentMenu);
 window.addEventListener('pageshow', refreshStudentMenu);
+refreshStudentMenu();

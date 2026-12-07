@@ -18,13 +18,16 @@
     * { box-sizing: border-box; }
     body { margin: 0; }
     [hidden] { display: none !important; }
-    header { background: #183e35; color: white; }
+    header { position: relative; background: #183e35; color: white; }
     .wrap { width: min(1440px, 96%); margin-inline: auto; }
     .bar, .brand, .section-title, .jump {
       display: flex; align-items: center; gap: 12px;
     }
     .bar { min-height: 62px; justify-content: space-between; }
-    .brand { font: 700 21px/1.2 system-ui, sans-serif; letter-spacing: -.6px; }
+    .brand {
+      position: absolute; inset-inline-start: 12px; inset-block-start: 50%; transform: translateY(-50%);
+      font: 700 21px/1.2 system-ui, sans-serif; letter-spacing: -.6px;
+    }
     .mark { width: 26px; height: 23px; border-block: 5px solid #b7e68d; transform: skew(-16deg); }
     .mark::after { content: ""; display: block; width: 18px; margin-top: 4px; border-top: 5px solid #b7e68d; }
     .ask { padding: 0 20px 20px; }
@@ -53,10 +56,26 @@
     .layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); gap: 22px; align-items: start; }
     .panel { border: 1px solid var(--line); background: white; border-radius: 16px; overflow: hidden; }
     .sidebar, .video-column { display: grid; gap: 16px; min-width: 0; }
+    .transcript-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .transcript-follow {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-inline: 22px;
+      color: var(--green); font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .transcript-follow input { margin: 0; accent-color: var(--green); }
     #transcript-note { margin: 0 22px 14px; color: var(--muted); font-size: 14px; }
-    .transcript-list { max-height: 24rem; overflow-y: auto; margin: 0; padding: 0 18px 14px; list-style: none; }
+    .transcript-list {
+      --transcript-height: 24rem;
+      max-height: var(--transcript-height); overflow-y: auto; margin: 0; padding: 0 18px 14px; list-style: none;
+    }
     .transcript-list li { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: baseline; padding: 8px 4px; border-top: 1px solid var(--line); line-height: 1.65; }
+    .transcript-list li > span { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     .transcript-list li[aria-current="time"] { background: #edf6e9; box-shadow: inset 3px 0 #519658; }
+    /* 讓最後一行也能捲到逐字稿視窗的頂端。 */
+    .transcript-list[data-can-follow] li:last-child:not(:first-child) { position: relative; }
+    .transcript-list[data-can-follow] li:last-child:not(:first-child)::after {
+      content: ""; position: absolute; inset-block-start: 0; inset-inline-start: 0;
+      width: 1px; height: var(--transcript-height); pointer-events: none;
+    }
     .transcript-list .jump { padding: 6px 9px; }
     .episodes { display: grid; gap: 8px; padding: 0 18px 18px; }
     .episodes a { display: block; padding: 12px; color: var(--green); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
@@ -71,46 +90,41 @@
     .video-preview span::before { content: ''; width: 22px; height: 22px; background: url('preview-play.svg') center / contain no-repeat; }
     video, #youtube-player { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; border: 0; background: #142423; }
     #youtube-player { min-height: 200px; }
-    .questions { padding: 0 22px 22px; }
     button {
       cursor: pointer; font: inherit; font-weight: 700; border-radius: 8px;
       border: 1px solid transparent; min-height: 44px; padding: 9px 15px;
     }
     button:focus-visible, video:focus-visible { outline: 3px solid #2878b3; outline-offset: 3px; }
     .choose { color: white; background: var(--green); }
-    .choose:hover { background: #0b5546; }
+    .choose:hover:enabled { background: #0b5546; }
+    .choose:disabled { background: #e5ede7; color: var(--muted); cursor: default; }
     .privacy { color: var(--muted); font-size: 14px; }
     .status { margin: 10px 0 0; color: var(--muted); overflow-wrap: anywhere; font-size: 14px; }
     #status:not(.notice) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
     .notice, #watch-online { margin: 12px 20px; }
     #watch-online { display: inline-block; }
-    .question {
-      width: 100%; display: flex; align-items: center; justify-content: space-between;
-      padding: 14px 16px; background: #eef5e9; color: #214f40; border-color: #b9d0b4; text-align: start;
-    }
-    .question:hover { background: #e4eedf; }
-    .answer + .question { margin-top: 16px; }
-    .chevron { width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin-right: 3px; }
-    .question[aria-expanded="true"] .chevron { transform: rotate(225deg); }
-    .answer { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
-    .answer h3 { color: var(--green); font-size: 14px; margin: 0; }
-    .answer p { margin: 5px 0 16px; }
     .jump { color: #185744; background: white; border-color: #a6c8b5; }
     .jump:hover:enabled { background: #eef6ed; }
     .time { font: 700 15px ui-monospace, Consolas, monospace; }
     .jump:disabled { color: #617268; background: #f2f4f1; border-color: var(--line); cursor: default; }
     @media (max-width: 760px) {
+      header .bar { width: calc(100% - 24px); }
+      .brand { position: static; transform: none; }
       .layout { grid-template-columns: 1fr; gap: 16px; }
-      .section-title, .questions { padding-inline: 16px; }
+      .section-title { padding-inline: 16px; }
       .intro { margin-bottom: 20px; }
     }
   </style>
-  <link rel="stylesheet" href="student-menu.css">
+  <link rel="stylesheet" href="student-menu.css?v=study">
+  <link rel="stylesheet" href="issue-report.css">
 </head>
 <body>
   <header><div class="wrap bar">
     <div class="brand"><span class="mark" aria-hidden="true"></span>FocusFlow AI</div>
-    <details class="student-menu"><summary>學生學習區</summary></details>
+    <div class="report-header-actions">
+      <button class="report-trigger" type="button" aria-haspopup="dialog"><span class="report-icon" aria-hidden="true"></span>回報問題</button>
+      <details class="student-menu"><summary>學生學習區</summary></details>
+    </div>
   </div></header>
   <main class="wrap">
     <a class="back" href="index.html"><span aria-hidden="true">←</span>返回課程總覽</a>
@@ -131,7 +145,10 @@
         <a id="watch-online" target="_blank" rel="noopener" hidden>在 YouTube 觀看本集</a>
       </section>
       <section class="panel" aria-labelledby="transcript-title">
-        <h2 class="section-title" id="transcript-title">本集逐字稿</h2>
+          <div class="transcript-header">
+            <h2 class="section-title" id="transcript-title">本集逐字稿</h2>
+            <label class="transcript-follow" hidden><input type="checkbox" checked>跟隨播放</label>
+          </div>
         <p id="transcript-note">本集尚未加入逐字稿。</p>
         <ol class="transcript-list" aria-label="依影片時間排列的逐字稿" hidden></ol>
       </section>
@@ -154,9 +171,17 @@
           <div id="search-results"></div>
         </div>
       </section>
-      <section class="panel" id="qa-panel" aria-labelledby="qa-title">
-        <h2 class="section-title" id="qa-title">示範問答</h2>
-        <div class="questions"></div>
+      <section class="panel" aria-labelledby="line-title">
+        <h2 class="section-title" id="line-title">LINE提問</h2>
+        <div class="ask">
+          <form id="line-question-form" aria-describedby="line-question-status">
+            <label for="line-question">你想透過 LINE 問什麼？</label>
+            <input type="text" id="line-question" name="question" placeholder="例如：這一集的重點是什麼？" required maxlength="240">
+            <!-- 串接 LINE 時，在此表單處理送出並啟用按鈕。 -->
+            <button class="choose" type="submit" disabled>送出至 LINE</button>
+          </form>
+          <p class="privacy" id="line-question-status">尚未串接 LINE，目前無法送出問題。</p>
+        </div>
       </section>
       <section class="panel" id="practice-panel" aria-labelledby="practice-title">
         <h2 class="section-title" id="practice-title">自我評量</h2>
@@ -171,10 +196,11 @@
       </div>
     </div>
   </main>
-  <script src="transcripts.js"></script>
+  <script src="transcripts.js?v=css-cues"></script>
   <script src="courses.js"></script>
   <script src="progress.js"></script>
-  <script src="student-menu.js"></script>
+  <script src="student-menu.js?v=study"></script>
+  <script src="issue-report.js"></script>
   <script src="practice.js"></script>
   <script>
     const params = new URLSearchParams(location.search);
@@ -191,9 +217,10 @@
     const number = Number.isInteger(requested) && requested >= 1 && requested <= episodes.length ? requested : 1;
     const lesson = episodes[number - 1] || course;
     const practice = initPractice(course, lesson);
+    const provider = course.provider;
     const searchLessons = episodes.length ? episodes : [course];
     const entries = searchLessons.flatMap((item, i) =>
-      [...item.questions, ...(item.chapters || [])].map(note => ({
+      [...(item.questions || []), ...(item.chapters || [])].map(note => ({
         note, episode: i + 1, title: item.title, time: note.sourceTime || note.time
       }))
     );
@@ -204,12 +231,21 @@
       url.searchParams.delete('at');
       return url;
     }
+    const searchForm = document.querySelector('#course-search');
     const searchBox = document.querySelector('#course-question');
-    searchBox.placeholder = '例如：' + searchLessons[0].questions[0].text;
-    document.querySelector('#course-search').addEventListener('submit', event => {
+    if (entries.length) {
+      searchBox.placeholder = '例如：' + entries[0].note.text;
+    } else {
+      searchBox.disabled = true;
+      searchForm.querySelector('button').disabled = true;
+      document.querySelector('#search-status').textContent = '本課程的片段筆記與影片章節整理中。';
+    }
+    searchForm.addEventListener('submit', event => {
       event.preventDefault();
+      if (!entries.length) return;
       const input = searchBox.value.trim();
-      const query = input.normalize('NFKC').toLowerCase().replace(/\s/g, '');
+      const normalizedInput = input.normalize('NFKC').toLowerCase();
+      const query = normalizedInput.replace(/\s/g, '');
       const results = document.querySelector('#search-results');
       const message = document.querySelector('#search-status');
       results.replaceChildren();
@@ -220,9 +256,11 @@
       }
       recordQuestion(input);
       practice.noteQuestion(input);
-      const matches = entries.map(entry => ({
-        entry, score: entry.note.keywords.filter(word => query.includes(word)).length
-      })).filter(result => result.score > 0).sort((a, b) => b.score - a.score);
+      const exactTerms = new Set([query, ...(normalizedInput.match(/[a-z][a-z0-9_]*/g) || [])]);
+      const matches = entries.map(entry => {
+        const words = entry.note.keywords.filter(word => query.includes(word));
+        return { entry, score: words.length, exact: words.filter(word => exactTerms.has(word)).length };
+      }).filter(result => result.score > 0).sort((a, b) => b.exact - a.exact || b.score - a.score);
       message.textContent = matches.length ? '找到 ' + matches.length + ' 個參考片段。'
         : '這門課已整理的片段裡沒有符合的內容。可以換個關鍵字再試。';
       for (const { entry } of matches) {
@@ -262,8 +300,8 @@
     document.title = course.title + ' · FocusFlow AI';
     document.querySelector('h1').textContent = course.title;
     document.querySelector('.intro').textContent = episodes.length
-      ? '第 ' + number + ' 集〈' + lesson.title + '〉 · PAPAYA 電腦教室' : course.subtitle;
-    const questions = document.querySelector('.questions');
+      ? ['第 ' + number + ' 集〈' + lesson.title + '〉', provider].filter(Boolean).join(' · ')
+      : course.subtitle;
     const onlinePage = location.protocol === 'http:' || location.protocol === 'https:';
     function clipControl(start, label) {
       const external = !onlinePage && !lesson.video && lesson.youtubeId;
@@ -285,61 +323,47 @@
       control.append(time);
       return control;
     }
-    document.querySelector('#qa-panel').hidden = !lesson.questions.length;
-    lesson.questions.forEach((item, index) => {
-      const answerId = 'answer-' + index;
-      const question = document.createElement('button');
-      question.type = 'button';
-      question.className = 'question';
-      question.setAttribute('aria-expanded', 'false');
-      question.setAttribute('aria-controls', answerId);
-      question.textContent = item.text;
-      question.insertAdjacentHTML('beforeend', '<span class="chevron" aria-hidden="true"></span>');
-      const answer = document.createElement('div');
-      answer.id = answerId;
-      answer.className = 'answer';
-      answer.hidden = true;
-      answer.innerHTML = '<h3>示範回答</h3><p></p>';
-      const paragraph = answer.querySelector('p');
-      paragraph.textContent = item.answer;
-      if (item.link) {
-        const link = document.createElement('a');
-        link.href = link.textContent = item.link;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        paragraph.append(' ', link, '。');
-      }
-      const jump = clipControl(item.time.split(':').reduce((n, v) => n * 60 + Number(v), 0), item.time);
-      jump.prepend('回看片段 ');
-      answer.append(jump);
-      questions.append(question, answer);
-    });
-
     const player = document.querySelector('#player');
     player.volume = 0.2;
     const statusText = document.querySelector('#status');
-    const transcript = lessonTranscripts[lesson.youtubeId || course.id] || [];
+    const transcriptId = lesson.youtubeId || course.id;
+    const transcript = lessonTranscripts[transcriptId] || [];
     const chapters = lesson.chapters || [];
     const chapterStarts = chapters.map(({ time }) => time.split(':').reduce((n, v) => n * 60 + Number(v), 0));
     const timeline = transcript.length ? transcript : chapters.map((chapter, i) =>
       [chapterStarts[i], chapterStarts[i + 1] ?? Infinity, chapter.text]);
     const transcriptList = document.querySelector('.transcript-list');
     const transcriptNote = document.querySelector('#transcript-note');
-    const transcriptRows = timeline.map(([start, end, words]) => {
+    const transcriptFollow = document.querySelector('.transcript-follow');
+    const transcriptFollowInput = transcriptFollow.querySelector('input');
+    function setTranscriptFollowAvailable(available) {
+      const canFollow = available && timeline.length > 1;
+      transcriptFollow.hidden = !canFollow;
+      transcriptList.toggleAttribute('data-can-follow', canFollow);
+    }
+    setTranscriptFollowAvailable(Boolean(lesson.video || (onlinePage && lesson.youtubeId)));
+    const transcriptRows = timeline.map(([start, end, words, heading]) => {
       const row = document.createElement('li');
       const label = [Math.floor(start / 60), Math.floor(start % 60)]
         .map(n => String(n).padStart(2, '0')).join(':');
       const button = clipControl(start, label);
-      button.setAttribute('aria-label', '跳到 ' + label + '，' + words);
+      button.setAttribute('aria-label', '跳到 ' + label + '，' + (heading || words));
       const text = document.createElement('span');
-      text.textContent = words;
+      if (heading) {
+        const title = document.createElement('strong');
+        title.textContent = heading;
+        text.append(title, '\n');
+      }
+      text.append(words);
       row.append(button, text);
       transcriptList.append(row);
       return row;
     });
     transcriptList.hidden = !timeline.length;
     if (transcript.length) {
-      transcriptNote.textContent = '點時間可回看這一句。';
+      transcriptNote.textContent = estimatedTranscriptIds.has(transcriptId)
+        ? '段內時間依原章節範圍與文字長度估算。點時間可回看對應片段。'
+        : '點時間可回看對應片段。';
     } else if (chapters.length) {
       document.querySelector('#transcript-title').textContent = lesson.captionLanguage ? '本集字幕與章節時間軸' : '本集章節時間軸';
       transcriptList.setAttribute('aria-label', '依影片時間排列的章節');
@@ -354,6 +378,13 @@
       }
     }
     let activeLine = -1;
+    function alignActiveTranscript() {
+      const row = transcriptRows[activeLine];
+      if (transcriptFollow.hidden || !transcriptFollowInput.checked || !row) return;
+      transcriptList.scrollTop += row.getBoundingClientRect().top
+        - transcriptList.getBoundingClientRect().top - transcriptList.clientTop;
+    }
+    transcriptFollowInput.addEventListener('change', alignActiveTranscript);
     function highlightTranscript(time) {
       if (transcriptList.hidden) return;
       const line = timeline.findIndex(([start, end]) => time >= start && time < end);
@@ -361,6 +392,7 @@
       transcriptRows[activeLine]?.removeAttribute('aria-current');
       transcriptRows[line]?.setAttribute('aria-current', 'time');
       activeLine = line;
+      alignActiveTranscript();
     }
     player.addEventListener('timeupdate', () => highlightTranscript(player.currentTime));
     const clips = Array.from(document.querySelectorAll('.jump'), button => {
@@ -412,16 +444,10 @@
     });
     player.addEventListener('error', () => {
       resetClips();
+      if (youtubeScreen.hidden) setTranscriptFollowAvailable(false);
       showNotice('瀏覽器無法播放這支課程影片。');
       watchOnline.hidden = !lesson.youtubeId;
     });
-    for (const question of document.querySelectorAll('.question')) {
-      const answer = document.getElementById(question.getAttribute('aria-controls'));
-      question.addEventListener('click', () => {
-        answer.hidden = !answer.hidden;
-        question.setAttribute('aria-expanded', String(!answer.hidden));
-      });
-    }
     for (const clip of clips) {
       clip.button.addEventListener('click', () => {
         statusText.classList.remove('notice');
@@ -463,7 +489,9 @@
       });
     }
     player.addEventListener('seeked', () => {
-      if (!youtubeScreen.hidden || !pendingClip || player.seeking) return;
+      if (!youtubeScreen.hidden || player.seeking) return;
+      highlightTranscript(player.currentTime);
+      if (!pendingClip) return;
       const { seconds, label } = pendingClip;
       pendingClip = null;
       statusText.textContent = Math.abs(player.currentTime - seconds) < 0.1
@@ -476,6 +504,7 @@
       clearTimeout(loadTimer);
       clearInterval(transcriptTimer);
       resetClips();
+      setTranscriptFollowAvailable(false);
       watchOnline.hidden = false;
       showNotice('YouTube 播放器無法載入，可開啟本集的 YouTube 連結。');
     }
@@ -483,7 +512,7 @@
     if (onlinePage && lesson.youtubeId) {
       player.hidden = true;
       youtubeScreen.hidden = false;
-      statusText.textContent = '正在載入 PAPAYA 的 YouTube 影片…';
+      statusText.textContent = provider ? '正在載入 ' + provider + ' 的 YouTube 影片…' : '正在載入 YouTube 影片…';
       window.onYouTubeIframeAPIReady = () => {
         if (youtubeScreen.hidden) return;
         youtube = new YT.Player('youtube-player', {
@@ -504,10 +533,11 @@
             onReady({ target }) {
               if (youtubeScreen.hidden) return;
               clearTimeout(loadTimer);
+              setTranscriptFollowAvailable(true);
               statusText.classList.remove('notice');
               watchOnline.hidden = true;
               target.setVolume(20);
-              target.getIframe().title = 'PAPAYA 電腦教室 YouTube 課程影片';
+              target.getIframe().title = [provider, 'YouTube 課程影片'].filter(Boolean).join(' ');
               for (const clip of clips) clip.button.disabled = false;
               statusText.textContent = 'YouTube 影片已就緒，按播放鍵開始觀看。';
               if (reference) {

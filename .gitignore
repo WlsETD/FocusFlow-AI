@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 /四技第115413組-FocusFlow AI-系統手冊.pdf
 /老師要求.png
+
+/node_modules/
+/.env
+
+/.focusflow-media/

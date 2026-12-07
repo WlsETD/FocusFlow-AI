@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20width%3D%2232%22%20height%3D%2232%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%232b1b4f%22%2F%3E%3Cpath%20fill%3D%22%23ffc881%22%20fill-rule%3D%22evenodd%22%20d%3D%22M7%205%2026%2016%207%2027Z%20M12%2012.8v6.4l5.6-3.2Z%22%2F%3E%3C%2Fsvg%3E">
 <title>教師總覽｜Focus Flow 教師端</title>
+<script src="../runtime-config.js"></script>
 <style>
 :root{
   /* 登入頁紫色系 */
@@ -18,11 +20,10 @@
 [hidden]{display:none!important}
 html,body{height:100%}
 body{
-  height:100dvh;overflow:hidden;display:flex;align-items:center;justify-content:center;
-  padding:clamp(10px,2.4vmin,32px);
+  height:100dvh;overflow:hidden;
   font-family:"Segoe UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif;
   color:var(--text);
-  background:radial-gradient(1200px 700px at 75% 20%,#b77de6 0%,transparent 60%),linear-gradient(140deg,#6a34b0 0%,#8a4fcf 45%,#4a2088 100%);
+  background:var(--surface);
 }
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -30,15 +31,15 @@ button{cursor:pointer}
 
 /* ===== 外殼 ===== */
 .shell{
-  width:min(1480px,100%);height:100%;display:grid;grid-template-columns:268px 1fr;
-  background:var(--surface);border-radius:clamp(20px,3vw,40px);overflow:hidden;
-  box-shadow:0 40px 80px -20px rgba(36,10,80,.55),0 12px 24px -8px rgba(36,10,80,.3);
+  width:100%;height:100%;display:grid;
+  grid-template-columns:268px minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+  background:var(--surface);overflow:hidden;
 }
 
 /* ===== 側邊欄（首頁深色語彙） ===== */
 .side{
   position:relative;isolation:isolate;display:flex;flex-direction:column;gap:6px;
-  padding:26px 18px 18px;color:var(--cream);overflow:hidden;
+  padding:26px 18px 18px;color:var(--cream);overflow:clip;
   background:linear-gradient(170deg,#2B1B4F 0%,#1d1236 60%,#120a24 100%);
 }
 .side::before{ /* 低多邊形光面 */
@@ -93,6 +94,8 @@ button{cursor:pointer}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:26px 34px 8px;flex-wrap:wrap}
 .kicker{display:flex;align-items:center;gap:12px;color:var(--v600);font:700 11px/1.4 "Segoe UI",sans-serif;letter-spacing:.23em;margin-bottom:6px}
 .kicker::before{content:"";width:30px;height:2px;background:currentColor}
+.preview-mode{margin-top:6px;font-size:13px;color:var(--muted)}
+.preview-mode a{color:var(--v700);font-weight:700}
 .top h1{font-size:clamp(24px,2.4vw,34px);font-weight:800;letter-spacing:-.02em;color:var(--v900)}
 .top-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .view{flex:1;min-height:0;overflow:auto;padding:14px 34px 40px;scroll-behavior:smooth}
@@ -104,13 +107,6 @@ button{cursor:pointer}
 .icon-btn svg{width:20px;height:20px}
 .dot{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;border-radius:99px;background:var(--pink);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;box-shadow:0 0 0 3px var(--surface)}
 
-.switch{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--v700);background:#fff;border:1.5px solid var(--v100);padding:6px 12px 6px 8px;border-radius:99px;cursor:pointer;user-select:none}
-.switch input{position:absolute;opacity:0;width:0;height:0}
-.switch i{width:34px;height:20px;border-radius:99px;background:#d9cdea;position:relative;transition:background .2s;flex:none}
-.switch i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-.switch input:checked+i{background:linear-gradient(135deg,var(--orange),var(--pink))}
-.switch input:checked+i::after{transform:translateX(14px)}
-.switch input:focus-visible+i{outline:3px solid var(--orange);outline-offset:2px}
 
 /* ===== 按鈕 ===== */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 18px;border-radius:10px;border:1.5px solid transparent;font-size:14px;font-weight:600;white-space:nowrap;transition:transform .15s,box-shadow .15s,filter .15s,background .2s,opacity .2s}
@@ -165,6 +161,7 @@ button{cursor:pointer}
 .li .t{font-weight:600;min-width:0}
 .li .t small{display:block;color:var(--muted);font-weight:400;font-size:12.5px;margin-top:2px}
 .thumb{width:56px;height:38px;border-radius:9px;flex:none;background:linear-gradient(135deg,var(--v700),#b45fb0 60%,var(--orange));position:relative}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .thumb::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;transform:translate(-30%,-50%);border-left:11px solid rgba(255,255,255,.9);border-top:7px solid transparent;border-bottom:7px solid transparent}
 .bar{height:8px;border-radius:99px;background:var(--v100);overflow:hidden;flex:1;min-width:60px}
 .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--v600),var(--pink),var(--orange))}
@@ -322,30 +319,21 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#ec
 .toast{background:#2B1B4F;color:var(--cream);padding:11px 18px;border-radius:12px;font-size:14px;box-shadow:0 14px 30px -8px rgba(26,10,48,.6);animation:lift .35s var(--ease) both;max-width:min(92vw,520px)}
 .toast.bad{background:#a21c42}
 .toast.ok{background:#12714c}
-.fb{position:fixed;right:22px;bottom:20px;z-index:30;display:flex;gap:8px;align-items:center;padding:10px 16px;border-radius:99px;background:linear-gradient(135deg,var(--v600),var(--v700));color:#fff;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 14px 28px -10px rgba(90,42,154,.8)}
-.fb:hover{filter:brightness(1.1)}
-
-/* ===== 後端標記 ===== */
-body.show-api [data-api]{outline:2px dashed var(--orange);outline-offset:3px;position:relative}
-body.show-api [data-api]::after{
-  content:"後端";position:absolute;top:-11px;right:-7px;z-index:6;pointer-events:none;
-  font:800 10px/1 "Segoe UI","Microsoft JhengHei",sans-serif;letter-spacing:.05em;white-space:nowrap;width:max-content;color:#fff;padding:4px 7px;border-radius:99px;
-  background:linear-gradient(135deg,var(--orange),var(--pink));box-shadow:0 4px 10px -2px rgba(255,107,139,.7);
-}
-body.show-api .card[data-api],body.show-api .api-region[data-api]{outline-style:dotted;outline-offset:-3px;outline-color:rgba(255,159,84,.8)}
-body.show-api .card[data-api]::after,body.show-api .api-region[data-api]::after{content:"後端 · 資料載入";top:8px;right:8px}
-body.show-api .dlg-f [data-api]::after,body.show-api .file [data-api]::after{top:-10px}
-body.show-api .exp[data-api]::after{content:"後端";right:auto;left:-4px;top:-13px}
-body.show-api td.api-region[data-api]::after{right:auto;left:14px;top:-10px}
 
 /* ===== 響應式 ===== */
 @media (max-width:1180px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g2,.split{grid-template-columns:1fr}}
-@media (max-width:900px){
-  body{height:auto;min-height:100dvh;overflow:auto;align-items:flex-start}
-  .shell{grid-template-columns:1fr;height:auto}
+@media (max-height:720px) and (min-width:901px){
+  .side{padding-block:16px 12px;gap:4px}
+  .side-art{display:none}
+  .side .user-card{margin-top:auto}
+  .nav-btn{padding-block:9px}
+}
+@media (max-width:900px), (max-height:520px){
+  body{height:auto;min-height:100dvh;overflow:auto}
+  .shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;height:auto;min-height:100dvh}
   .side{flex-direction:row;flex-wrap:wrap;align-items:center;padding:16px;gap:8px}
   .role-kicker,.side-art,.user-card small{display:none}
-  .nav{flex-direction:row;overflow:auto;order:3;width:100%;padding-bottom:4px}
+  .nav{flex-direction:row;flex-wrap:wrap;order:3;width:100%;padding-bottom:4px}
   .nav-btn{width:auto;white-space:nowrap}
   .nav-btn[aria-current="page"]::before{display:none}
   .user-card{margin:0 0 0 auto;width:auto}
@@ -361,7 +349,7 @@ body.show-api td.api-region[data-api]::after{right:auto;left:14px;top:-10px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body class="show-api">
+<body>
 <div class="shell" id="shell">
   <aside class="side" aria-label="教師端導覽">
     <div class="brand"><i class="mark" aria-hidden="true"></i>Focus Flow</div>
@@ -380,11 +368,9 @@ body.show-api td.api-region[data-api]::after{right:auto;left:14px;top:-10px}
       <div>
         <p class="kicker" id="kicker">DASHBOARD</p>
         <h1 id="title">教師總覽</h1>
+        <p id="teacherPreviewMode" class="preview-mode" hidden>本機展示資料不會同步。<a href="http://127.0.0.1:8732/login-page/index.html">前往資料庫登入</a></p>
       </div>
       <div class="top-actions">
-        <label class="switch" title="開關頁面上的後端標記">
-          <input type="checkbox" id="apiToggle" checked><i></i><span>顯示後端標記</span>
-        </label>
         <button class="btn btn-ghost btn-sm" id="apiListBtn" type="button">後端 API 清單</button>
         <button class="icon-btn" id="bell" type="button" aria-label="通知" data-api="notif.list">
           <span id="bellIcon"></span><span class="dot" id="bellDot" hidden>0</span>
@@ -407,10 +393,11 @@ body.show-api td.api-region[data-api]::after{right:auto;left:14px;top:-10px}
   <div style="padding:6px 14px 16px"><button class="btn btn-ghost" style="width:100%" id="loadMore" type="button" data-api="notif.list">載入更多</button></div>
 </aside>
 
-<a class="fb" id="fbLink" href="#" target="_blank" rel="noopener" data-local="external">意見回饋</a>
 <div id="toasts" role="status" aria-live="polite"></div>
 <dialog id="dlg"></dialog>
 
+<script src="/auth-client.js"></script>
+<script src="/studio.js"></script>
 <script>
 /* =====================================================================
    FocusFlow 教師端前端（示範版）
@@ -424,7 +411,6 @@ const CONFIG = {
   MOCK: true,
   API_BASE: '/api/v1',                       // 手冊 9-1：index.js 將各模組掛載於 /api/v1
   LOGIN_URL: '../login-page/index.html',     // 登出後回到登入頁
-  FEEDBACK_URL: '#'                          // 意見回饋：外部意見調查表單網址
 };
 
 /* 鍵值: [方法, 路徑, 路由檔, 需求/使用個案, 路徑來源, 說明]
@@ -434,6 +420,7 @@ const API = {
   'video.recent':    ['GET',   '/videos?scope=mine&sort=recent',         'B-RT-04 video.routes.js',        'FR-10',         '建議', '最近上傳的影片與處理狀態'],
   'stats.cited':     ['GET',   '/stats/teacher/top-cited-videos',        'B-RT-13 stats.routes.js',        'FR-19',         '建議', '最常被引用的影片'],
 
+  'course.lesson':   ['POST', '/courses/:courseId/videos', 'courses.mjs', '課程教材', '已實作', '新增 YouTube 課節'],
   'course.list':     ['GET',   '/courses',                               'B-RT-03 course.routes.js',       'FR-05',         '手冊', '載入我的課程列表'],
   'course.create':   ['POST',  '/courses',                               'B-RT-03 course.routes.js',       'FR-05 / UC-02', '手冊', '新增課程'],
   'course.update':   ['PATCH', '/courses/:courseId',                     'B-RT-03 course.routes.js',       'FR-05 / UC-02', '手冊', '編輯課程名稱、說明、狀態'],
@@ -486,18 +473,114 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let _uid = 100; const uid = p => p + (++_uid);
-const A = k => `data-api="${k}"`;
+const A = key => isBackendWired(key) || key === 'video.recent' ? '' : 'data-api="' + key + '"';
 const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 const pad = n => String(n).padStart(2, '0');
 const nowStamp = () => { const d = new Date(); return `今天 ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
+const liveTeacher = window.focusFlowBackend === true;
+let leavingTeacher = false;
+function leaveTeacher(path = CONFIG.LOGIN_URL) {
+  if (leavingTeacher) return;
+  leavingTeacher = true;
+  document.body.inert = true;
+  location.replace(path);
+}
+const wiredActions = new Set(['course.list', 'course.create', 'course.update', 'course.delete', 'course.videos', 'course.lesson', 'enroll.list', 'enroll.add', 'enroll.revoke', 'enroll.import']);
+const isBackendWired = key => wiredActions.has(key) || key === 'auth.me';
+
+function replaceCourseVideos(courseId, videos) {
+  state.videos = [...state.videos.filter(video => video.own !== courseId), ...videos];
+  const course = state.courses.find(item => item.id === courseId);
+  if (course) course.lessonCount = videos.length;
+}
+
+async function loadCourseRoster(courseId) {
+  const roster = await call('enroll.list', { params: { courseId } });
+  if (liveTeacher) updateRoster(courseId, roster);
+}
+
+function updateRoster(courseId, roster) {
+  state.enrolls = [...state.enrolls.filter(row => row.courseId !== courseId), ...roster];
+}
+
+function openLiveLesson(courseId) {
+  openDlg({
+    title: '新增 YouTube 課節',
+    body: '<div class="field"><label for="lessonName">課節名稱</label><input id="lessonName" maxlength="100" type="text"></div>' +
+      '<div class="field"><label for="lessonUrl">YouTube 連結</label><input id="lessonUrl" maxlength="500" type="url"><p class="hint">此處加入已存在的影片。字幕和轉錄功能另行處理。</p></div>',
+    foot: '<button class="btn btn-primary" id="lessonSave" type="button">新增課節</button>',
+    onOpen() {
+      $('#lessonSave').onclick = event => run(event.currentTarget, async () => {
+        const videos = await call('course.lesson', { params: { courseId }, body: {
+          title: $('#lessonName').value, url: $('#lessonUrl').value,
+        } });
+        replaceCourseVideos(courseId, videos);
+        closeDlg(); rerender(); toast('已新增課節', 'ok');
+      });
+    },
+  });
+}
+
+function csvRecords(text) {
+  const rows = [];
+  let row = [], field = '', quoted = false;
+  const input = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  for (let i = 0; i < input.length; i++) {
+    const character = input[i];
+    if (character === '"') {
+      if (quoted && input[i + 1] === '"') { field += '"'; i++; }
+      else if (quoted || !field.trim()) quoted = !quoted;
+      else throw new Error('CSV 的引號格式不正確。');
+    } else if (!quoted && (character === ',' || character === '\n')) {
+      row.push(field.trim()); field = '';
+      if (character === '\n') { rows.push(row); row = []; }
+    } else field += character;
+  }
+  if (quoted) throw new Error('CSV 有未關閉的引號。');
+  if (row.length || field) rows.push([...row, field.trim()]);
+  return rows.filter(columns => columns.some(Boolean));
+}
+
+async function bindLiveCsv(file, courseId, box) {
+  if (file.size > 256 * 1024) throw new Error('CSV 檔案過大。');
+  const [header, ...records] = csvRecords(await file.text());
+  const emailIndex = header?.findIndex(field => field.toLowerCase() === 'email') ?? -1;
+  if (emailIndex < 0 || records.length < 1 || records.length > 200) {
+    throw new Error('CSV 需包含 Email 欄位及 1 到 200 筆資料。');
+  }
+  const rows = records.map(record => ({ email: record[emailIndex] || '' }));
+  box.replaceChildren();
+  const confirm = document.createElement('button');
+  confirm.type = 'button'; confirm.className = 'btn btn-primary btn-sm';
+  confirm.textContent = '確認匯入 ' + rows.length + ' 筆';
+  box.append(confirm);
+  confirm.onclick = event => run(event.currentTarget, async () => {
+    const data = await call('enroll.import', { params: { courseId }, body: { rows } });
+    updateRoster(courseId, data.roster);
+    refreshStudents(courseId);
+    const labels = { assigned: '已加入', unchanged: '已在名單', duplicate: '重複',
+      invalid_email: 'Email 格式不正確', account_not_found: '找不到啟用帳號' };
+    const list = document.createElement('ul');
+    for (const result of data.results) {
+      const item = document.createElement('li');
+      item.textContent = '第 ' + result.row + ' 筆 ' + (result.email || '') + ' · ' + labels[result.status];
+      list.append(item);
+    }
+    $('#csvPreview').replaceChildren(list);
+    rerender();
+  });
+}
+
+let catalogRevision = 0;
 const callLog = [];
 async function call(key, payload = {}) {
   const def = API[key];
   if (!def) throw new Error('未定義的 API：' + key);
   callLog.unshift({ t: new Date(), key, method: def[0], path: def[1], payload });
   if (callLog.length > 40) callLog.pop();
-  if (CONFIG.MOCK) { await sleep(260 + Math.random() * 240); return { ok: true, mock: true }; }
+  if (!liveTeacher && CONFIG.MOCK) { await sleep(260 + Math.random() * 240); return { ok: true, mock: true }; }
+  if (liveTeacher && !wiredActions.has(key)) throw new Error('此功能尚未串接後端。');
   const params = payload.params || {};
   const url = CONFIG.API_BASE + def[1].replace(/:(\w+)/g, (_, k) => encodeURIComponent(params[k] ?? ''));
   const isForm = payload.body instanceof FormData;
@@ -506,8 +589,20 @@ async function call(key, payload = {}) {
     headers: isForm || def[0] === 'GET' ? {} : { 'Content-Type': 'application/json' },
     body: def[0] === 'GET' ? undefined : (isForm ? payload.body : JSON.stringify(payload.body ?? {}))
   });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || ('HTTP ' + res.status));
-  return res.json();
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    if (liveTeacher && res.status === 401) leaveTeacher();
+    if (liveTeacher && res.status === 403 && error.code === 'FORBIDDEN') {
+      const user = await window.focusFlowAuth.currentUser().catch(() => null);
+      if (user?.role === 'student') leaveTeacher('/index.html');
+      if (!user) leaveTeacher();
+    }
+    throw new Error(error.message || ('HTTP ' + res.status));
+  }
+  if (liveTeacher && def[0] !== 'GET') catalogRevision++;
+  if (res.status === 204) return null;
+  const result = await res.json();
+  return liveTeacher ? result.data : result;
 }
 async function run(el, fn) {
   if (el) el.setAttribute('aria-busy', 'true');
@@ -651,7 +746,6 @@ function openDlg({ title, sub = '', body = '', foot = '', wide = false, onOpen }
   dlg.className = wide ? (wide === 'x' ? 'wide x' : 'wide') : '';
   dlg.innerHTML = `<div class="dlg"><div class="dlg-h"><div><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}</div><button class="dlg-x" type="button" data-close aria-label="關閉">×</button></div><div class="dlg-b" id="dlgBody">${body}</div>${foot ? `<div class="dlg-f" id="dlgFoot">${foot}</div>` : ''}</div>`;
   if (!dlg.open) dlg.showModal();
-  applyApiTips(dlg);
   onOpen && onOpen();
 }
 const closeDlg = () => { if (dlg.open) dlg.close(); };
@@ -672,24 +766,13 @@ function ask({ title, body, okText = '確認', danger = false, api }) {
   });
 }
 
-/* ---------- 後端標記 ---------- */
-function applyApiTips(root = document) {
-  $$('[data-api]', root).forEach(el => {
-    const d = API[el.dataset.api]; if (!d) return;
-    el.title = `後端：${d[0]} ${CONFIG.API_BASE}${d[1]}\n路由檔：${d[2]}\n需求：${d[3]}　路徑來源：${d[4]}`;
-  });
-}
-function setApiMode(on) {
-  document.body.classList.toggle('show-api', on);
-  try { localStorage.setItem('ff-teacher-api', on ? '1' : '0'); } catch (e) { }
-}
 function openApiList() {
-  const rows = Object.entries(API).map(([k, d]) => `<tr><td><b>${esc(d[5])}</b><br><code>${esc(k)}</code></td><td><code class="m-${d[0].toLowerCase()}">${d[0]}</code></td><td><code>${esc(d[1])}</code></td><td class="small">${esc(d[2])}<br>${esc(d[3])}</td><td>${d[4] === '手冊' ? '<span class="chip ok">手冊有列</span>' : '<span class="chip warn">建議路徑</span>'}</td></tr>`).join('');
-  const logs = callLog.length ? callLog.slice(0, 8).map(l => `<li class="small"><code>${l.method}</code> <code>${esc(l.path)}</code> <span class="muted">· ${pad(l.t.getHours())}:${pad(l.t.getMinutes())}:${pad(l.t.getSeconds())}</span></li>`).join('') : '<li class="small muted">尚無呼叫（操作任何標記按鈕後會出現在這裡）</li>';
+  const rows = Object.entries(API).map(([k, d]) => `<tr><td><b>${esc(d[5])}</b><br><code>${esc(k)}</code></td><td><code class="m-${d[0].toLowerCase()}">${d[0]}</code></td><td><code>${esc(d[1])}</code></td><td class="small">${esc(d[2])}<br>${esc(d[3])}</td><td>${isBackendWired(k) ? '<span class="chip ok">已串接</span>' : d[4] === '手冊' ? '<span class="chip mute">手冊有列</span>' : '<span class="chip warn">建議路徑</span>'}</td></tr>`).join('');
+  const logs = callLog.length ? callLog.slice(0, 8).map(l => `<li class="small"><code>${l.method}</code> <code>${esc(l.path)}</code> <span class="muted">· ${pad(l.t.getHours())}:${pad(l.t.getMinutes())}:${pad(l.t.getSeconds())}</span></li>`).join('') : '<li class="small muted">尚無呼叫紀錄</li>';
   openDlg({
     title: '後端 API 清單', wide: 'x',
-    sub: `共 ${Object.keys(API).length} 支。頁面上橘粉色「後端」標記的按鈕／區塊，對應這裡的 <code>鍵值</code>（data-api）。`,
-    body: `<div class="callout info small" style="margin-bottom:12px">「建議路徑」＝手冊只寫到路由檔（B-RT-xx），路徑是依 REST 慣例擬的，請與實際後端對齊。目前為 <b>示範模式</b>（CONFIG.MOCK = true），不會真的送出請求。</div>
+    sub: `共 ${Object.keys(API).length} 支。可在清單內查看各項功能的串接狀態。`,
+    body: `<div class="callout info small" style="margin-bottom:12px">「建議路徑」＝手冊只寫到路由檔（B-RT-xx），路徑是依 REST 慣例擬的，請與實際後端對齊。「已串接」的項目使用資料庫；其餘列出手冊或建議路徑。</div>
       <div style="max-height:46dvh;overflow:auto"><table class="plain"><thead><tr><th>功能</th><th>方法</th><th>路徑</th><th>路由檔／需求</th><th>來源</th></tr></thead><tbody>${rows}</tbody></table></div>
       <h4 style="margin:16px 0 6px;color:var(--v800)">最近呼叫紀錄</h4><ul style="padding-left:18px">${logs}</ul>`,
     foot: `<button class="btn btn-ghost" type="button" data-act="api-copy">${ico('copy')}複製為 Markdown</button><button class="btn btn-primary" type="button" data-close>關閉</button>`
@@ -722,13 +805,23 @@ const pendingCount = () => state.assets.filter(a => a.status === 'pending_review
 const unreadCount = () => state.notifs.filter(n => !n.read).length;
 
 /* ===================== 總覽 ===================== */
+function videoThumb(video) {
+  const poster = video.thumbnailUrl
+    ? '<img src="' + esc(video.thumbnailUrl) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+    : '';
+  return '<div class="thumb" aria-hidden="true">' + poster + '</div>';
+}
+document.addEventListener('error', event => {
+  if (event.target instanceof HTMLImageElement && event.target.matches('.thumb img')) event.target.remove();
+}, true);
+
 function viewOverview() {
   const done = state.videos.filter(v => v.status === 'completed');
   const segs = done.reduce((s, v) => s + v.segments, 0);
   const recent = [...state.videos].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5);
   const top = [...state.videos].filter(v => v.cited > 0).sort((a, b) => b.cited - a.cited).slice(0, 5);
   const max = top[0]?.cited || 1;
-  const stat = (i, n, l) => `<div class="card stat"><div class="ico">${ico(i)}</div><b>${n}</b><span>${l}</span></div>`;
+  const stat = (i, n, l, pending) => `<div class="card stat" ${pending ? A(pending) : ''}><div class="ico">${ico(i)}</div><b>${n}</b><span>${l}</span></div>`;
   return `<section>
     <div class="hero">
       <p class="kicker">WELCOME BACK</p>
@@ -739,21 +832,21 @@ function viewOverview() {
         <button class="btn btn-ghost" type="button" data-act="go" data-page="courses">管理課程</button>
       </div>
     </div>
-    <div class="grid g4 api-region" ${A('stats.teacher')} style="margin-bottom:18px">
+    <div class="grid g4" style="margin-bottom:18px">
       ${stat('layers', state.courses.filter(c => c.status !== 'archived').length, '目前授課的課程')}
       ${stat('video', state.videos.length, '影片數')}
-      ${stat('search', segs, '可供 AI 搜尋的片段')}
-      ${stat('msg', state.stats.asks, '學生累計提問次數')}
+      ${stat('search', segs, liveTeacher ? '教材逐字稿片段' : '可供 AI 搜尋的片段')}
+      ${stat('msg', state.stats.asks ?? 0, '學生累計提問次數', 'stats.teacher')}
     </div>
     <div class="grid g2">
       <div class="card" ${A('video.recent')}>
         <div class="card-head"><h2>最近上傳的影片</h2><button class="btn btn-ghost btn-sm" type="button" data-act="go" data-page="courses">查看全部</button></div>
-        <div class="list">${recent.map(v => `<div class="li"><div class="thumb"></div><div class="t">${esc(v.title)}<small>${esc(courseName(v.own))} · ${v.at}</small></div><span class="spacer"></span>${chipVideo(v.status)}</div>`).join('')}</div>
+        <div class="list">${recent.map(v => `<div class="li">${videoThumb(v)}<div class="t">${esc(v.title)}<small>${esc(courseName(v.own))} · ${v.at}</small></div><span class="spacer"></span>${chipVideo(v.status)}</div>`).join('') || '<p class="small muted">0 部影片</p>'}</div>
       </div>
       <div class="card" ${A('stats.cited')}>
         <div class="card-head"><h2>最常被引用的影片</h2></div>
         <p class="small muted" style="margin:-6px 0 8px">學生提問時，AI 最常引用的影片，可作為調整教材重點的參考。</p>
-        <div class="list">${top.map((v, i) => `<div class="li"><span class="rank">${i + 1}</span><div class="t" style="flex:1">${esc(v.title)}<small>${v.cited} 次引用</small></div><div class="bar" style="max-width:110px"><i style="width:${Math.round(v.cited / max * 100)}%"></i></div></div>`).join('')}</div>
+        <div class="list">${top.map((v, i) => `<div class="li"><span class="rank">${i + 1}</span><div class="t" style="flex:1">${esc(v.title)}<small>${v.cited} 次引用</small></div><div class="bar" style="max-width:110px"><i style="width:${Math.round(v.cited / max * 100)}%"></i></div></div>`).join('') || '<p class="small muted">0 次引用</p>'}</div>
       </div>
     </div>
   </section>`;
@@ -769,15 +862,15 @@ function viewCourses() {
       sub = `<tr class="sub"><td colspan="5" ${A('course.videos')} class="api-region">
         <div class="row" style="margin:6px 0 4px">
           <b style="color:var(--v800)">課程影片（${vids.length}）</b><span class="spacer"></span>
-          <button class="btn btn-ghost btn-sm" type="button" data-act="mount-open" data-id="${c.id}" ${A('video.mount')}>${ico('link')}掛載既有影片</button>
+          ${liveTeacher ? '<button class="btn btn-primary btn-sm" type="button" data-act="lesson-add" data-id="' + c.id + '">新增 YouTube 課節</button>' : String.raw`          <button class="btn btn-ghost btn-sm" type="button" data-act="mount-open" data-id="${c.id}" ${A('video.mount')}>${ico('link')}掛載既有影片</button>
           <button class="btn btn-ghost btn-sm" type="button" data-act="faq-clear" data-id="${c.id}" ${A('faq.clear')}>${ico('refresh')}清除 FAQ 快取</button>
-          <button class="btn btn-primary btn-sm" type="button" data-act="go-upload" data-id="${c.id}">${ico('cloud')}上傳影片</button>
+          <button class="btn btn-primary btn-sm" type="button" data-act="go-upload" data-id="${c.id}">${ico('cloud')}上傳影片</button>`}
         </div>
         ${vids.length ? vids.map(v => {
           const mounted = v.own !== c.id;
-          return `<div class="vrow"><div class="thumb"></div><div class="t">${esc(v.title)}<small>${v.dur} · ${v.segments} 個片段${mounted ? ` · 來自「${esc(courseName(v.own))}」` : ''}</small></div>
+          return `<div class="vrow">${videoThumb(v)}<div class="t">${esc(v.title)}<small>${v.dur} · ${v.segments} 個片段${mounted ? ` · 來自「${esc(courseName(v.own))}」` : ''}</small></div>
             ${mounted ? '<span class="chip run">掛載</span>' : ''}${chipVideo(v.status)}${chipYt(v.yt)}
-            <div class="acts">
+            <div class="acts" ${liveTeacher ? 'hidden' : ''}>
               ${v.status === 'failed' ? `<button class="btn btn-ghost btn-sm" type="button" data-act="vid-retry" data-vid="${v.id}" ${A('video.retry')}>${ico('refresh')}重試處理</button>` : ''}
               ${v.yt === 'failed' ? `<button class="btn btn-ghost btn-sm" type="button" data-act="vid-retry-yt" data-vid="${v.id}" ${A('video.retryYt')}>重傳 YouTube</button>` : ''}
               ${mounted ? `<button class="btn btn-ghost btn-sm" type="button" data-act="vid-unmount" data-vid="${v.id}" data-id="${c.id}" ${A('video.unmount')}>解除</button>` : ''}
@@ -787,8 +880,8 @@ function viewCourses() {
       </td></tr>`;
     }
     return `<tr class="crow">
-      <td><div class="name"><button class="exp" type="button" aria-expanded="${open}" aria-label="展開影片清單" data-act="course-exp" data-id="${c.id}" ${A('course.videos')}>${ico('chev')}</button><div>${esc(c.name)}<div class="small muted" style="font-weight:400">${esc(c.desc)}</div></div></div></td>
-      <td>${chipCourse(c.status)}</td><td>${vids.length} 支</td><td class="muted">${c.created}</td>
+      <td><div class="name"><button class="exp" type="button" aria-expanded="${open}" aria-label="展開影片清單" data-act="course-exp" data-id="${c.id}" ${A('course.videos')}>${ico('chev')}</button><div>${esc(c.name)} ${c.hiddenFromCatalog ? '<span class="chip mute">補充教材</span>' : ''}<div class="small muted" style="font-weight:400">${esc(c.desc)}</div></div></div></td>
+      <td>${chipCourse(c.status)}</td><td>${liveTeacher ? c.lessonCount : vids.length} 支</td><td class="muted">${c.created}</td>
       <td><div class="acts">
         <button class="btn btn-ghost btn-sm" type="button" data-act="students" data-id="${c.id}" ${A('enroll.list')}>${ico('users')}學生</button>
         <button class="btn btn-ghost btn-sm" type="button" data-act="course-edit" data-id="${c.id}" ${A('course.update')}>${ico('edit')}編輯</button>
@@ -797,7 +890,7 @@ function viewCourses() {
   }).join('');
   return `<section>
     <div class="row" style="margin-bottom:16px">
-      <p class="muted" style="flex:1;min-width:240px">建立課程、管理修課學生與影片。「草稿」只有你看得到，「已發布」學生才看得到，「已封存」代表課程已結束。</p>
+      <p class="muted" style="flex:1;min-width:240px">${liveTeacher ? '共管理 ' + state.courses.length + ' 門。' + state.courses.filter(item => item.status === 'published' && !item.hiddenFromCatalog).length + ' 門已發布並列入學生總覽，僅修課學生可讀取。' : '建立課程、管理修課學生與影片。'}</p>
       <button class="btn btn-cta" type="button" data-act="course-new" ${A('course.create')}>${ico('plus')}新增課程</button>
     </div>
     <div class="card" ${A('course.list')}>
@@ -823,7 +916,11 @@ function openCourseDlg(id) {
         const name = $('#cfName').value.trim();
         if (!name) { $('#cfErr').textContent = '請輸入課程名稱'; return; }
         const body = { name, desc: $('#cfDesc').value.trim(), status: $('#cfStatus').value };
-        await call(c ? 'course.update' : 'course.create', { params: { courseId: id }, body });
+        const stored = await call(c ? 'course.update' : 'course.create', { params: { courseId: id }, body });
+        if (liveTeacher) {
+          if (c) Object.assign(c, stored); else state.courses.unshift(stored);
+          closeDlg(); rerender(); toast(c ? '課程已更新' : '課程已建立', 'ok'); return;
+        }
         if (c) Object.assign(c, body); else { const n = { id: uid('c'), created: '2026-12-07', ...body }; state.courses.unshift(n); ui.expanded.add(n.id); }
         closeDlg(); toast(c ? '課程已更新' : '課程已建立', 'ok'); rerender();
       });
@@ -836,18 +933,18 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function studentsBody(courseId) {
   const list = state.enrolls.filter(e => e.courseId === courseId);
   const rows = list.map(e => {
-    const s = state.students.find(x => x.email === e.email) || { name: '（新建帳號）', sid: '—' };
-    return `<tr><td><b>${esc(s.name)}</b><br><span class="muted small">${esc(e.email)}</span></td><td>${esc(s.sid)}</td><td>${e.status === 'active' ? '<span class="chip ok">有效</span>' : '<span class="chip mute">已撤銷</span>'}</td><td>${e.status === 'active' ? `<button class="btn btn-danger btn-sm" type="button" data-act="enroll-revoke" data-id="${e.id}" data-course="${courseId}" ${A('enroll.revoke')}>撤銷資格</button>` : '<span class="muted small">歷史紀錄保留</span>'}</td></tr>`;
+    const s = liveTeacher ? e : state.students.find(x => x.email === e.email) || { name: '（新建帳號）', sid: '—' };
+    return `<tr><td><b>${esc(s.name)}</b><br><span class="muted small">${esc(e.email)}</span></td><td>${liveTeacher ? e.completed + '／' + e.total + ' 集' : esc(s.sid)}</td><td>${e.status === 'active' ? '<span class="chip ok">有效</span>' : '<span class="chip mute">已撤銷</span>'}</td><td>${e.status === 'active' ? `<button class="btn btn-danger btn-sm" type="button" data-act="enroll-revoke" data-id="${e.id}" data-course="${courseId}" ${A('enroll.revoke')}>撤銷資格</button>` : '<span class="muted small">歷史紀錄保留</span>'}</td></tr>`;
   }).join('');
   return `<div class="field"><label for="enEmail">逐筆加入：輸入學生註冊時使用的完整 Email</label>
-      <div class="row"><input class="input" id="enEmail" type="email" placeholder="student12@demo.edu.tw" style="flex:1;min-width:200px"><button class="btn btn-primary" type="button" data-act="enroll-add" data-course="${courseId}" ${A('enroll.add')}>加入學生</button></div>
-      <div class="hint">系統不會列出全站學生名單，必須輸入完整 Email 才找得到學生。示範可輸入 student12@demo.edu.tw。</div><div class="err" id="enErr"></div></div>
+      <div class="row"><input class="input" id="enEmail" type="email" placeholder="${liveTeacher ? 'student@test.com' : 'student12@demo.edu.tw'}" style="flex:1;min-width:200px"><button class="btn btn-primary" type="button" data-act="enroll-add" data-course="${courseId}" ${A('enroll.add')}>加入學生</button></div>
+      <div class="hint">${liveTeacher ? '輸入已啟用學生帳號的完整 Email。' : '系統不會列出全站學生名單，必須輸入完整 Email 才找得到學生。示範可輸入 student12@demo.edu.tw。'}</div><div class="err" id="enErr"></div></div>
     <div class="field"><span class="lbl">匯入名單（CSV）</span>
       <div class="row"><label class="btn btn-ghost" style="cursor:pointer">${ico('upload')}選擇 CSV 檔<input id="csvFile" type="file" accept=".csv,text/csv" hidden></label><button class="btn btn-ghost btn-sm" type="button" data-act="csv-sample">下載範例 CSV</button></div>
-      <div class="hint">UTF-8 編碼，第一列欄位為「姓名、Email、學號」，一次最多 200 筆。尚無帳號者由系統建立帳號，初始密碼為學號。</div>
+      <div class="hint">${liveTeacher ? 'UTF-8 編碼，需包含 Email 欄，最多 200 筆。尚無帳號的資料列會回報未找到。' : 'UTF-8 編碼，第一列欄位為「姓名、Email、學號」，一次最多 200 筆。尚無帳號者由系統建立帳號，初始密碼為學號。'}</div>
       <div id="csvPreview"></div></div>
     <h4 style="margin:6px 0 6px;color:var(--v800)">修課名單（${list.filter(e => e.status === 'active').length} 位有效）</h4>
-    <div style="max-height:260px;overflow:auto" ${A('enroll.list')} class="api-region"><table class="plain"><thead><tr><th>學生</th><th>學號</th><th>狀態</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="muted">尚無修課學生</td></tr>'}</tbody></table></div>`;
+    <div style="max-height:260px;overflow:auto" ${A('enroll.list')} class="api-region"><table class="plain"><thead><tr><th>學生</th><th>${liveTeacher ? '學習進度' : '學號'}</th><th>狀態</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="muted">尚無修課學生</td></tr>'}</tbody></table></div>`;
 }
 function openStudents(courseId) {
   const c = state.courses.find(x => x.id === courseId);
@@ -857,7 +954,7 @@ function openStudents(courseId) {
     onOpen() { bindCsv(courseId); }
   });
 }
-const refreshStudents = courseId => { $('#dlgBody').innerHTML = studentsBody(courseId); applyApiTips(dlg); bindCsv(courseId); };
+const refreshStudents = courseId => { $('#dlgBody').innerHTML = studentsBody(courseId); bindCsv(courseId); };
 function parseCsv(text, courseId) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
   if (!lines.length) return { error: '檔案是空的' };
@@ -881,13 +978,17 @@ function bindCsv(courseId) {
   f.onchange = async () => {
     const file = f.files[0]; if (!file) return;
     const box = $('#csvPreview');
+    if (liveTeacher) {
+      try { await bindLiveCsv(file, courseId, box); }
+      catch (error) { box.textContent = error.message; }
+      return;
+    }
     const r = parseCsv(await file.text(), courseId);
     if (r.error) { box.innerHTML = `<div class="callout bad" style="margin-top:10px">${esc(r.error)}</div>`; return; }
     const created = r.ok.filter(x => !x.exists).length, joined = r.ok.length - created;
     box.innerHTML = `<div class="callout info" style="margin-top:10px">預覽：<b>${created}</b> 位新建帳號、<b>${joined}</b> 位直接加入、<b>${r.skip.length}</b> 列略過。
       ${r.skip.length ? `<ul style="margin:6px 0 0 18px">${r.skip.slice(0, 6).map(s => `<li>第 ${s.n} 列 ${esc(s.name || s.email || '（空）')}：${s.why}</li>`).join('')}${r.skip.length > 6 ? `<li>…另有 ${r.skip.length - 6} 列</li>` : ''}</ul>` : ''}
       <div class="row" style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" id="csvGo" ${A('enroll.import')} ${r.ok.length ? '' : 'disabled'}>確認匯入 ${r.ok.length} 筆</button></div></div>`;
-    applyApiTips(box);
     $('#csvGo').onclick = e => run(e.currentTarget, async () => {
       await call('enroll.import', { params: { courseId }, body: { rows: r.ok } });
       r.ok.forEach(x => {
@@ -1096,7 +1197,6 @@ function viewReview() {
 /* ===================== 通知／個人資料／回報 ===================== */
 function renderNotifs() {
   $('#drawerBody').innerHTML = state.notifs.length ? state.notifs.map(n => `<button class="nt ${n.kind} ${n.read ? '' : 'unread'}" type="button" data-act="notif" data-id="${n.id}" ${A('notif.read')}><span class="ni">${ico(n.kind === 'bad' ? 'alert' : n.kind === 'ok' ? 'check' : 'bell')}</span><span><b>${esc(n.title)}</b><span>${esc(n.body)}</span><time>${esc(n.time)}</time></span></button>`).join('') : '<div class="empty"><p>目前沒有通知。</p></div>';
-  applyApiTips($('#drawerBody'));
 }
 function openDrawer(on) {
   $('#drawer').classList.toggle('on', on); $('#scrim').classList.toggle('on', on); $('#drawer').setAttribute('aria-hidden', !on);
@@ -1172,10 +1272,15 @@ const VIEWS = { overview: viewOverview, courses: viewCourses, upload: viewUpload
 const curPage = () => (location.hash.replace('#', '') || 'overview').split(':')[0].replace(/^$/, 'overview');
 function go(page) { if (location.hash === '#' + page) rerender(); else location.hash = page; }
 
+let lastNavMarkup = null;
 function refreshChrome() {
   const p = curPage(); const meta = PAGES[p] || PAGES.overview;
   $('#kicker').textContent = meta[0]; $('#title').textContent = meta[1]; document.title = `${meta[1]}｜Focus Flow 教師端`;
-  $('#nav').innerHTML = NAV.map(([k, i]) => `<button class="nav-btn" type="button" data-act="go" data-page="${k}" ${p === k ? 'aria-current="page"' : ''}>${ico(i)}<span>${PAGES[k][1]}</span>${k === 'review' && pendingCount() ? `<span class="nav-badge">${pendingCount()}</span>` : ''}</button>`).join('');
+  const navMarkup = NAV.map(([k, i]) => `<button class="nav-btn" type="button" data-act="go" data-page="${k}" ${p === k ? 'aria-current="page"' : ''}>${ico(i)}<span>${PAGES[k][1]}</span>${k === 'review' && pendingCount() ? `<span class="nav-badge">${pendingCount()}</span>` : ''}</button>`).join('');
+  if (navMarkup !== lastNavMarkup) {
+    $('#nav').innerHTML = navMarkup;
+    lastNavMarkup = navMarkup;
+  }
   const un = unreadCount(); const dot = $('#bellDot'); dot.hidden = !un; dot.textContent = un;
   $('#sideName').textContent = state.user.name;
   const av = $('#sideAvatar'); av.textContent = state.user.avatar ? '' : state.user.name[0]; av.style.backgroundImage = state.user.avatar ? `url(${state.user.avatar})` : '';
@@ -1184,8 +1289,12 @@ function rerender() {
   const p = curPage(); const v = $('#view'); const y = v.scrollTop;
   const active = document.activeElement; const keepId = active && active.id && v.contains(active) ? active.id : null; const caret = keepId && active.selectionStart != null ? active.selectionStart : null;
   refreshChrome();
+  if (liveTeacher && ['upload', 'scripts', 'review'].includes(p)) {
+    void window.focusFlowStudio.render(v, p, myCourses());
+    return;
+  }
   v.innerHTML = (VIEWS[p] || viewOverview)();
-  applyApiTips(v); bindView();
+  bindView();
   v.scrollTop = y;
   if (keepId) { const el = document.getElementById(keepId); if (el) { el.focus({ preventScroll: true }); if (caret != null && el.setSelectionRange) try { el.setSelectionRange(caret, caret); } catch (e) { } } }
 }
@@ -1231,15 +1340,21 @@ const ACT = {
 
   /* --- 課程 --- */
   'course-new': () => openCourseDlg(),
+  'lesson-add': el => openLiveLesson(el.dataset.id),
   'course-edit': el => openCourseDlg(el.dataset.id),
   'course-exp': el => run(el, async () => {
     const id = el.dataset.id;
-    if (ui.expanded.has(id)) ui.expanded.delete(id); else { await call('course.videos', { params: { courseId: id } }); ui.expanded.add(id); }
+    if (ui.expanded.has(id)) ui.expanded.delete(id);
+    else {
+      const videos = await call('course.videos', { params: { courseId: id } });
+      if (liveTeacher) replaceCourseVideos(id, videos);
+      ui.expanded.add(id);
+    }
     rerender();
   }),
   'course-del': async el => {
     const c = state.courses.find(x => x.id === el.dataset.id);
-    const ok = await ask({ title: `刪除「${esc(c.name)}」？`, danger: true, okText: '確認刪除', api: 'course.delete', body: '刪除課程會<b>一併移除</b>課程底下所有影片、AI 片段、學生選課、提問紀錄與 LINE 課程選擇狀態，而且<b>無法復原</b>。<br><br>若只是想暫停開放，請把課程狀態改為「已封存」，不要直接刪除。' });
+    const ok = await ask({ title: `刪除「${esc(c.name)}」？`, danger: true, okText: '確認刪除', api: 'course.delete', body: liveTeacher ? '課程會從教師及學生端移除，資料仍保留供稽核。若只是暫停開放，可把狀態改為已封存。' : '刪除課程會<b>一併移除</b>課程底下所有影片、AI 片段、學生選課、提問紀錄與 LINE 課程選擇狀態，而且<b>無法復原</b>。<br><br>若只是想暫停開放，請把課程狀態改為「已封存」，不要直接刪除。' });
     if (!ok) return;
     const btn = $('[data-ask="1"]'); btn?.setAttribute('aria-busy', 'true');
     try {
@@ -1250,10 +1365,17 @@ const ACT = {
       closeDlg(); toast('課程已刪除', 'ok'); rerender();
     } catch (e) { toast(e.message, 'bad'); }
   },
-  students: el => run(el, async () => { await call('enroll.list', { params: { courseId: el.dataset.id } }); openStudents(el.dataset.id); }),
+  students: el => run(el, async () => { await loadCourseRoster(el.dataset.id); openStudents(el.dataset.id); }),
   'enroll-add': el => run(el, async () => {
     const courseId = el.dataset.course; const email = $('#enEmail').value.trim().toLowerCase(); const err = $('#enErr');
     if (!EMAIL_RE.test(email)) { err.textContent = '請輸入完整的 Email'; return; }
+    if (liveTeacher) {
+      try {
+        const roster = await call('enroll.add', { params: { courseId }, body: { email } });
+        updateRoster(courseId, roster); refreshStudents(courseId); toast('修課名單已更新', 'ok');
+      } catch (error) { err.textContent = error.message; }
+      return;
+    }
     const stu = state.students.find(s => s.email === email);
     if (!stu) { err.textContent = '找不到符合 Email 的啟用中學生帳號'; return; }
     await call('enroll.add', { params: { courseId }, body: { email } });
@@ -1264,10 +1386,10 @@ const ACT = {
   }),
   'enroll-revoke': async el => {
     const courseId = el.dataset.course; const e = state.enrolls.find(x => x.id === el.dataset.id);
-    const stu = state.students.find(s => s.email === e.email);
-    const ok = await ask({ title: '撤銷修課資格？', danger: true, okText: '確認撤銷', api: 'enroll.revoke', body: `撤銷後，<b>${esc(stu?.name || e.email)}</b> 會立即無法存取這門課，也會清除其在 LINE 上的此課程範圍；過去的提問紀錄仍會保留。` });
+    const stu = liveTeacher ? e : state.students.find(s => s.email === e.email);
+    const ok = await ask({ title: '撤銷修課資格？', danger: true, okText: '確認撤銷', api: 'enroll.revoke', body: `撤銷後，<b>${esc(stu?.name || e.email)}</b> 將無法再開啟這門課。${liveTeacher ? '學習紀錄仍保留。' : 'LINE 課程範圍會清除，過去的提問紀錄仍會保留。'}` });
     if (!ok) return;
-    try { await call('enroll.revoke', { params: { courseId, enrollmentId: e.id } }); e.status = 'revoked'; toast('已撤銷修課資格', 'ok'); openStudents(courseId); rerender(); } catch (er) { toast(er.message, 'bad'); }
+    try { const roster = await call('enroll.revoke', { params: { courseId, enrollmentId: e.id } }); if (liveTeacher) updateRoster(courseId, roster); else e.status = 'revoked'; toast('已撤銷修課資格', 'ok'); openStudents(courseId); rerender(); } catch (er) { toast(er.message, 'bad'); }
   },
   'csv-sample': () => {
     const blob = new Blob(['\uFEFF姓名,Email,學號\n測試學生,student12@demo.edu.tw,S1120012\n新同學,newbie01@demo.edu.tw,S1130001\n'], { type: 'text/csv;charset=utf-8' });
@@ -1433,7 +1555,6 @@ document.addEventListener('change', e => {
 $('#bellIcon').innerHTML = ico('bell');
 $('#reportBtn').innerHTML = ico('flag');
 $('#logout').innerHTML = ico('logout') + '登出';
-$('#fbLink').href = CONFIG.FEEDBACK_URL;
 $('#bell').onclick = () => openDrawer(true);
 $('#drawerClose').onclick = $('#scrim').onclick = () => openDrawer(false);
 $('#readAll').onclick = e => run(e.currentTarget, async () => { await call('notif.readAll'); state.notifs.forEach(n => n.read = true); refreshChrome(); renderNotifs(); toast('已全部標為已讀', 'ok'); });
@@ -1445,13 +1566,49 @@ $('#loadMore').onclick = e => run(e.currentTarget, async () => {
 $('#userCard').onclick = openProfile;
 $('#reportBtn').onclick = openReport;
 $('#apiListBtn').onclick = openApiList;
-$('#logout').onclick = () => location.assign(CONFIG.LOGIN_URL);
+$('#logout').onclick = () => {
+  if (!window.focusFlowBackend) return location.assign(CONFIG.LOGIN_URL);
+  return run($('#logout'), () => window.focusFlowAuth.signOut());
+};
 document.addEventListener('keydown', e => { if (e.key === 'Escape') openDrawer(false); });
-let apiOn = true; try { apiOn = localStorage.getItem('ff-teacher-api') !== '0'; } catch (e) { }
-$('#apiToggle').checked = apiOn; setApiMode(apiOn);
-$('#apiToggle').onchange = e => setApiMode(e.target.checked);
-applyApiTips(document);
+if (liveTeacher) {
+  state.courses = []; state.videos = []; state.enrolls = []; state.notifs = []; state.assets = []; state.stats = { asks: 0 };
+  state.user = { name: '教師', email: '', avatar: null };
+} else {
+  $('#teacherPreviewMode').hidden = false;
+}
 rerender();
+if (liveTeacher) {
+  let reading = false;
+  async function refreshDashboard() {
+    if (reading || leavingTeacher) return;
+    reading = true;
+    const revision = catalogRevision;
+    try {
+      const user = await window.focusFlowAuth.currentUser();
+      if (user.role !== 'teacher') return leaveTeacher('/index.html');
+      if (dlg.open) return;
+      const courses = await call('course.list');
+      const videos = await Promise.all(courses.map(course => call('course.videos', { params: { courseId: course.id } })));
+      if (dlg.open || revision !== catalogRevision) return;
+      state.user = { ...state.user, name: user.name, email: user.email };
+      state.courses = courses;
+      state.videos = videos.flat();
+      rerender();
+    } catch (error) {
+      if (error.status === 401) leaveTeacher();
+      else if (!leavingTeacher) toast(error.message, 'bad');
+    } finally { reading = false; }
+  }
+  window.addEventListener('focus', () => {
+    if (['overview', 'courses'].includes(curPage())) void refreshDashboard();
+  });
+  window.addEventListener('hashchange', () => {
+    if (['overview', 'courses'].includes(curPage())) void refreshDashboard();
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) void refreshDashboard(); });
+  void refreshDashboard();
+}
 
 </script>
 </body>

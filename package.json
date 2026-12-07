@@ -1,0 +1,21 @@
+{
+  "name": "focusflow-ai",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env backend/server.mjs",
+    "db:migrate": "node --env-file-if-exists=.env backend/database.mjs migrate",
+    "db:seed": "node --env-file-if-exists=.env backend/database.mjs seed",
+    "test": "node --test backend/auth.test.mjs backend/courses.test.mjs backend/line-login.test.mjs",
+    "db:import-catalog": "node --env-file-if-exists=.env backend/import-catalog.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2"
+  }
+}

@@ -10,6 +10,27 @@ studentPanelTemplate.innerHTML = `
   <a class="student-panel-link" href="index.html#study">查看學習紀錄 <span aria-hidden="true">→</span></a>`;
 for (const menu of studentMenus) {
   const panel = studentPanelTemplate.cloneNode(true);
+  if (window.focusFlowBackend) {
+    const signOut = document.createElement('button');
+    signOut.className = 'student-panel-link';
+    signOut.type = 'button';
+    signOut.textContent = '登出';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+    signOut.addEventListener('click', async () => {
+      status.hidden = true;
+      signOut.disabled = true;
+      try {
+        await window.focusFlowAuth.signOut();
+      } catch (error) {
+        status.textContent = error.message;
+        status.hidden = false;
+        signOut.disabled = false;
+      }
+    });
+    panel.append(signOut, status);
+  }
   menu.append(panel);
   panel.querySelector('.student-panel-link').addEventListener('click', () => { menu.open = false; });
   menu.addEventListener('toggle', refreshStudentMenu);

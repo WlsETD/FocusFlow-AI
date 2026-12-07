@@ -1,7 +1,24 @@
-.student-menu { position: relative; z-index: 5; color: #192d2a; }
+/* FocusFlow student surfaces use the teacher dashboard palette. */
+:root {
+  --ff-deep: #2b1b4f;
+  --ff-violet-dark: #3f1a72;
+  --ff-violet: #5a2a9a;
+  --ff-surface: #f6f2fc;
+  --ff-tint: #ece4f7;
+  --ff-text: #24113f;
+  --ff-muted: #665381;
+  --ff-line: #e2d7ef;
+  --ff-control-line: #a58cbc;
+  --ff-amber: #ffc881;
+  --ff-orange: #ff9f54;
+  --ff-focus: #ba5e1d;
+  --ff-cream: #fff9f1;
+}
+
+.student-menu { position: relative; z-index: 5; color: var(--ff-text); }
 .student-menu summary {
   min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 8px 14px;
-  border-radius: 8px; border: 1px solid #739489; background: #234d42;
+  border-radius: 8px; border: 1px solid #ffffff57; background: #ffffff12;
   color: white; font-weight: 700; cursor: pointer; list-style: none;
 }
 .student-menu summary::-webkit-details-marker { display: none; }
@@ -10,64 +27,64 @@
   border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
 .student-menu[open] summary::after { transform: rotate(225deg); margin-top: 4px; }
-.student-menu :focus-visible { outline: 3px solid #57a6dd; outline-offset: 3px; }
+.student-menu :focus-visible { outline: 3px solid var(--ff-focus); outline-offset: 3px; }
 .student-panel {
   position: absolute; right: 0; top: calc(100% + 6px); width: min(292px, 92vw);
   max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); overflow-y: auto;
-  padding: 12px; background: white; border: 1px solid #c9d7cd; border-radius: 14px;
-  box-shadow: 0 12px 30px #163e352b; line-height: 1.5;
+  padding: 12px; background: white; border: 1px solid var(--ff-line); border-radius: 14px;
+  box-shadow: 0 12px 30px #24113f2b; line-height: 1.5;
 }
 .student-panel dl { margin: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.student-panel dl div { padding: 9px 10px; border-radius: 8px; background: #eff5ef; }
-.student-panel dt { font-size: 13px; color: #54695f; }
-.student-panel dd { margin: 3px 0 0; color: #164d3d; font-size: 16px; font-weight: 700; }
+.student-panel dl div { padding: 9px 10px; border-radius: 8px; background: var(--ff-tint); }
+.student-panel dt { font-size: 13px; color: var(--ff-muted); }
+.student-panel dd { margin: 3px 0 0; color: var(--ff-violet-dark); font-size: 16px; font-weight: 700; }
 .student-panel-link {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
   min-height: 44px; margin-top: 8px; padding: 5px 10px; border-radius: 8px;
-  color: #135f4c; font-weight: 700; text-decoration: none;
+  color: var(--ff-violet); font-weight: 700; text-decoration: none;
 }
-.student-panel-link:hover { background: #eff5ef; }
+.student-panel-link:hover { background: var(--ff-tint); }
 
-.student-dashboard { color: #192d2a; line-height: 1.5; }
+.student-dashboard { color: var(--ff-text); line-height: 1.5; }
 .student-dashboard-heading h2 { margin: 0; font-size: 24px; }
-.student-dashboard-heading p, .study-card-note { margin: 4px 0 0; color: #50655c; font-size: 14px; }
+.student-dashboard-heading p, .study-card-note { margin: 4px 0 0; color: var(--ff-muted); font-size: 14px; }
 .student-metrics {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
   margin: 16px 0 20px;
 }
 .student-metrics > div {
-  min-width: 0; min-height: 116px; padding: 16px; border: 1px solid #c9d7cd;
-  border-radius: 14px; background: #eaf3ed;
+  min-width: 0; min-height: 116px; padding: 16px; border: 1px solid var(--ff-line);
+  border-radius: 14px; background: var(--ff-tint);
 }
-.student-metrics dt { color: #385b4d; font-size: 14px; font-weight: 700; }
+.student-metrics dt { color: var(--ff-muted); font-size: 14px; font-weight: 700; }
 .student-metrics dd {
-  margin: 4px 0 0; color: #164d3d; font-size: clamp(24px, 3vw, 34px);
+  margin: 4px 0 0; color: var(--ff-violet-dark); font-size: clamp(24px, 3vw, 34px);
   font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.student-metrics .metric-note { color: #50655c; font-size: 13px; font-weight: 400; }
+.student-metrics .metric-note { color: var(--ff-muted); font-size: 13px; font-weight: 400; }
 .student-dashboard-sections {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 18px;
 }
 .study-card {
-  min-width: 0; min-height: 156px; padding: 18px; border: 1px solid #c9d7cd; border-radius: 14px; background: #fff;
+  min-width: 0; min-height: 156px; padding: 18px; border: 1px solid var(--ff-line); border-radius: 14px; background: #fff;
 }
 .study-card-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
 .study-card-heading a { gap: 5px; }
 .study-card h3 { margin: 0; font-size: 19px; }
 .study-card ul { margin: 12px 0 0; padding: 0; list-style: none; }
-.student-progress li, .student-recent li { padding: 12px 0; border-top: 1px solid #e1e9e3; }
+.student-progress li, .student-recent li { padding: 12px 0; border-top: 1px solid var(--ff-line); }
 .student-progress li:last-child, .student-recent li:last-child { padding-bottom: 0; }
 .student-progress h4 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .student-progress progress {
-  display: block; width: 100%; height: 9px; margin: 8px 0 4px; accent-color: #24745d;
+  display: block; width: 100%; height: 9px; margin: 8px 0 4px; accent-color: var(--ff-violet);
 }
 .study-course-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
-.study-course-actions span, .study-progress-empty p { color: #50655c; font-size: 14px; }
+.study-course-actions span, .study-progress-empty p { color: var(--ff-muted); font-size: 14px; }
 .study-course-actions a, .study-card-heading a {
   display: inline-flex; align-items: center; min-height: 44px;
-  color: #135f4c; font-size: 14px; font-weight: 700; text-underline-offset: 3px;
+  color: var(--ff-violet); font-size: 14px; font-weight: 700; text-underline-offset: 3px;
 }
-.student-recent li { color: #385b4d; overflow-wrap: anywhere; white-space: pre-wrap; }
+.student-recent li { color: var(--ff-muted); overflow-wrap: anywhere; white-space: pre-wrap; }
 @media (max-width: 1050px) {
   .student-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .student-dashboard-sections { grid-template-columns: 1fr; }

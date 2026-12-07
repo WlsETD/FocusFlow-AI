@@ -4,21 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>Python 零基礎新手入門 · FocusFlow AI</title>
-  <style>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20width%3D%2232%22%20height%3D%2232%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%232b1b4f%22%2F%3E%3Cpath%20fill%3D%22%23ffc881%22%20fill-rule%3D%22evenodd%22%20d%3D%22M7%205%2026%2016%207%2027Z%20M12%2012.8v6.4l5.6-3.2Z%22%2F%3E%3C%2Fsvg%3E">
+<title>Python 零基礎新手入門 · FocusFlow AI</title>
+  <script src="runtime-config.js"></script>
+<style>
     :root {
       color-scheme: light;
       font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
-      color: #192d2a;
-      background: #f5f7f2;
-      --green: #126756;
-      --muted: #536962;
-      --line: #d4ded5;
+      color: var(--ff-text);
+      background: var(--ff-surface);
+      --accent: var(--ff-violet);
+      --muted: var(--ff-muted);
+      --line: var(--ff-line);
     }
     * { box-sizing: border-box; }
     body { margin: 0; }
     [hidden] { display: none !important; }
-    header { position: relative; background: #183e35; color: white; }
+    header { position: relative; background: var(--ff-deep); color: white; }
     .wrap { width: min(1440px, 96%); margin-inline: auto; }
     .bar, .brand, .section-title, .jump {
       display: flex; align-items: center; gap: 12px;
@@ -28,27 +30,27 @@
       position: absolute; inset-inline-start: 12px; inset-block-start: 50%; transform: translateY(-50%);
       font: 700 21px/1.2 system-ui, sans-serif; letter-spacing: -.6px;
     }
-    .mark { width: 26px; height: 23px; border-block: 5px solid #b7e68d; transform: skew(-16deg); }
-    .mark::after { content: ""; display: block; width: 18px; margin-top: 4px; border-top: 5px solid #b7e68d; }
+    .mark { width: 26px; height: 23px; border-block: 5px solid var(--ff-amber); transform: skew(-16deg); }
+    .mark::after { content: ""; display: block; width: 18px; margin-top: 4px; border-top: 5px solid var(--ff-amber); }
     .ask { padding: 0 20px 20px; }
-    .ask input { display: block; width: 100%; margin: 8px 0; padding: 12px; font: inherit; border: 1px solid #97ada1; border-radius: 8px; }
+    .ask input { display: block; width: 100%; margin: 8px 0; padding: 12px; font: inherit; border: 1px solid var(--ff-control-line); border-radius: 8px; }
     .ask p { margin: 8px 0; }
     .practice { padding: 0 20px 20px; }
     .practice p { margin: 0 0 12px; }
     #practice-prompt { font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; margin: 0 0 12px; }
     #practice-options { display: grid; gap: 8px; }
     #practice-options button { text-align: start; border-color: var(--line); background: #fff; color: inherit; overflow-wrap: anywhere; }
-    #practice-options button:hover:enabled { border-color: var(--green); background: #f1f7ef; }
-    #practice-options button.correct { border-color: var(--green); background: #e9f4e8; }
+    #practice-options button:hover:enabled { border-color: var(--accent); background: var(--ff-tint); }
+    #practice-options button.correct { border-color: #16745b; background: #e9f4e8; }
     #practice-options button.wrong { border-color: #a25038; background: #fff1eb; }
     #practice-options button:disabled { cursor: default; }
     #practice-feedback:not(:empty) { margin-top: 12px; }
     .result { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px; }
     .result h3 { margin: 0; font-size: 16px; }
-    .reference { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); font-weight: bold; text-underline-offset: 4px; }
+    .reference { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: bold; text-underline-offset: 4px; }
     main { padding-block: clamp(28px, 4vw, 54px); }
-    .back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 8px; color: var(--green); font-weight: 700; text-underline-offset: 4px; }
-    .back:focus-visible { outline: 3px solid #2878b3; outline-offset: 3px; }
+    .back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 8px; color: var(--accent); font-weight: 700; text-underline-offset: 4px; }
+    .back:focus-visible { outline: 3px solid var(--ff-focus); outline-offset: 3px; }
     h1 { font-size: clamp(30px, 4vw, 46px); margin: 0; letter-spacing: -.04em; }
     h2 { font-size: 21px; margin: 0; }
     p { line-height: 1.65; }
@@ -59,9 +61,9 @@
     .transcript-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
     .transcript-follow {
       display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-inline: 22px;
-      color: var(--green); font-size: 14px; font-weight: 700; cursor: pointer;
+      color: var(--accent); font-size: 14px; font-weight: 700; cursor: pointer;
     }
-    .transcript-follow input { margin: 0; accent-color: var(--green); }
+    .transcript-follow input { margin: 0; accent-color: var(--accent); }
     #transcript-note { margin: 0 22px 14px; color: var(--muted); font-size: 14px; }
     .transcript-list {
       --transcript-height: 24rem;
@@ -69,7 +71,7 @@
     }
     .transcript-list li { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: baseline; padding: 8px 4px; border-top: 1px solid var(--line); line-height: 1.65; }
     .transcript-list li > span { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .transcript-list li[aria-current="time"] { background: #edf6e9; box-shadow: inset 3px 0 #519658; }
+    .transcript-list li[aria-current="time"] { background: var(--ff-tint); box-shadow: inset 3px 0 var(--ff-violet); }
     /* 讓最後一行也能捲到逐字稿視窗的頂端。 */
     .transcript-list[data-can-follow] li:last-child:not(:first-child) { position: relative; }
     .transcript-list[data-can-follow] li:last-child:not(:first-child)::after {
@@ -78,35 +80,35 @@
     }
     .transcript-list .jump { padding: 6px 9px; }
     .episodes { display: grid; gap: 8px; padding: 0 18px 18px; }
-    .episodes a { display: block; padding: 12px; color: var(--green); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+    .episodes a { display: block; padding: 12px; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
     .episodes a:hover { text-decoration: underline; }
-    .episodes a[aria-current] { font-weight: 700; background: #eef5e9; border-color: #99b99b; }
+    .episodes a[aria-current] { font-weight: 700; background: var(--ff-tint); border-color: var(--ff-control-line); }
     .section-title { padding: 20px 22px; }
-    .section-title::before { content: ""; width: 5px; height: 20px; border-radius: 3px; background: #6eab72; }
-    .screen { position: relative; background: #142423; }
-    .video-preview { position: relative; display: grid; place-content: center; aspect-ratio: 16 / 9; background: #172f2a; color: white; text-decoration: none; }
+    .section-title::before { content: ""; width: 5px; height: 20px; border-radius: 3px; background: var(--ff-orange); }
+    .screen { position: relative; background: #160e2d; }
+    .video-preview { position: relative; display: grid; place-content: center; aspect-ratio: 16 / 9; background: #201333; color: white; text-decoration: none; }
     .video-preview > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .video-preview span { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: #12372eee; border: 1px solid #ffffff88; border-radius: 30px; font-weight: bold; }
+    .video-preview span { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: #2b1b4fee; border: 1px solid #ffffff88; border-radius: 30px; font-weight: bold; }
     .video-preview span::before { content: ''; width: 22px; height: 22px; background: url('preview-play.svg') center / contain no-repeat; }
-    video, #youtube-player { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; border: 0; background: #142423; }
+    video, #youtube-player { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; border: 0; background: #160e2d; }
     #youtube-player { min-height: 200px; }
     button {
       cursor: pointer; font: inherit; font-weight: 700; border-radius: 8px;
       border: 1px solid transparent; min-height: 44px; padding: 9px 15px;
     }
-    button:focus-visible, video:focus-visible { outline: 3px solid #2878b3; outline-offset: 3px; }
-    .choose { color: white; background: var(--green); }
-    .choose:hover:enabled { background: #0b5546; }
-    .choose:disabled { background: #e5ede7; color: var(--muted); cursor: default; }
+    button:focus-visible, video:focus-visible { outline: 3px solid var(--ff-focus); outline-offset: 3px; }
+    .choose { color: white; background: var(--accent); }
+    .choose:hover:enabled { background: var(--ff-violet-dark); }
+    .choose:disabled { background: var(--ff-tint); color: var(--muted); cursor: default; }
     .privacy { color: var(--muted); font-size: 14px; }
     .status { margin: 10px 0 0; color: var(--muted); overflow-wrap: anywhere; font-size: 14px; }
     #status:not(.notice) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
     .notice, #watch-online { margin: 12px 20px; }
     #watch-online { display: inline-block; }
-    .jump { color: #185744; background: white; border-color: #a6c8b5; }
-    .jump:hover:enabled { background: #eef6ed; }
+    .jump { color: var(--ff-violet); background: white; border-color: var(--ff-line); }
+    .jump:hover:enabled { background: var(--ff-tint); }
     .time { font: 700 15px ui-monospace, Consolas, monospace; }
-    .jump:disabled { color: #617268; background: #f2f4f1; border-color: var(--line); cursor: default; }
+    .jump:disabled { color: var(--ff-muted); background: var(--ff-surface); border-color: var(--line); cursor: default; }
     @media (max-width: 760px) {
       header .bar { width: calc(100% - 24px); }
       .brand { position: static; transform: none; }
@@ -199,6 +201,7 @@
   <script src="transcripts.js?v=css-cues"></script>
   <script src="courses.js"></script>
   <script src="progress.js"></script>
+<script src="/auth-client.js"></script>
   <script src="student-menu.js?v=study"></script>
   <script src="issue-report.js"></script>
   <script src="practice.js"></script>
@@ -210,7 +213,15 @@
       back.href = 'index.html#mine';
       back.lastChild.textContent = '返回我的課程';
     }
-    const course = courses.find(item => item.id === courseId && (item.video || item.episodes?.length)) || courses[0];
+    const course = courses.find(item => item.id === courseId && (item.video || item.episodes?.length))
+      || (!courseId || !window.focusFlowBackend ? courses.find(item => item.video || item.episodes?.length) : null);
+    if (!course) {
+      const empty = document.createElement('p');
+      empty.textContent = '這門課目前沒有可觀看的課節。';
+      const back = document.createElement('a');
+      back.href = 'index.html'; back.textContent = '返回課程總覽';
+      document.querySelector('main').replaceChildren(empty, back);
+    } else {
     const episodes = course.episodes || [];
     const lastPlayed = readProgress(course);
     const requested = Number(params.get('episode') || lastPlayed?.episode);
@@ -284,8 +295,10 @@
     const reference = entries.find(entry => entry.episode === number && entry.time === params.get('at'));
     const startSeconds = reference ? reference.time.split(':').reduce((total, part) => total * 60 + Number(part), 0) : 0;
     function recordPlayback(ended = false) {
-      saveProgress(course, number, ended);
-      refreshStudentMenu();
+      void Promise.resolve(saveProgress(course, number, ended)).then(saved => {
+        if (saved) refreshStudentMenu();
+        else showNotice('學習進度暫時無法儲存。');
+      });
     }
     if (episodes.length) {
       document.querySelector('#episode-panel').hidden = false;
@@ -327,7 +340,7 @@
     player.volume = 0.2;
     const statusText = document.querySelector('#status');
     const transcriptId = lesson.youtubeId || course.id;
-    const transcript = lessonTranscripts[transcriptId] || [];
+    const transcript = lesson.transcript ?? lessonTranscripts[transcriptId] ?? [];
     const chapters = lesson.chapters || [];
     const chapterStarts = chapters.map(({ time }) => time.split(':').reduce((n, v) => n * 60 + Number(v), 0));
     const timeline = transcript.length ? transcript : chapters.map((chapter, i) =>
@@ -361,7 +374,7 @@
     });
     transcriptList.hidden = !timeline.length;
     if (transcript.length) {
-      transcriptNote.textContent = estimatedTranscriptIds.has(transcriptId)
+      transcriptNote.textContent = (lesson.estimatedTranscript ?? estimatedTranscriptIds.has(transcriptId))
         ? '段內時間依原章節範圍與文字長度估算。點時間可回看對應片段。'
         : '點時間可回看對應片段。';
     } else if (chapters.length) {
@@ -554,6 +567,8 @@
       script.onerror = youtubeUnavailable;
       loadTimer = setTimeout(youtubeUnavailable, 20000);
       document.head.append(script);
+    } else if (window.focusFlowBackend && lesson.video) {
+      player.src = lesson.video;
     } else if (onlinePage) {
       // 本機預覽伺服器不支援部分檔案請求，先讀完整支短片再提供時間戳跳轉。
       statusText.textContent = '正在讀取課程影片…';
@@ -589,6 +604,7 @@
         };
         marker.src = new URL('preview-play.svg', localPage).href + '?check=' + Date.now();
       }
+    }
     }
   </script>
 </body>

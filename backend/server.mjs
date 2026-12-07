@@ -1,0 +1,381 @@
+import { createServer } from 'node:http';
+import { open, readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createPool } from './database.mjs';
+import { createLineLogin, lineAuthPath, readLineSettings } from './line-login.mjs';
+import { accessibleCourse, canWatchFile, courseApi, studentCatalog, tutorialVideo, tutorialThumbnail } from './courses.mjs';
+import { mediaRoot, studioApi, uploadLesson } from './teacher-studio.mjs';
+import { sessionToken, tokenHash, verifyPassword } from './credentials.mjs';
+
+const root = new URL('../', import.meta.url);
+const sessionAge = 8 * 60 * 60;
+const cookieName = 'focusflow_session';
+const tutorialVideoPath = encodeURI(tutorialVideo);
+const assets = new Set([
+  '/Homepage/index.html', '/index.html', '/learn.html', '/Teacher/index.html', '/login-page/index.html',
+  '/courses.js', '/transcripts.js', '/progress.js', '/practice.js',
+  '/issue-report.js', '/issue-report.css', '/student-menu.js', '/student-menu.css',
+  '/auth-client.js', '/studio.js', '/preview-play.svg', '/login-page/bg.webp', '/login-page/bg-sunset.webp',
+  '/login-page/f00c3321-5b0c-464d-81a1-53fde91054e1.png',
+  tutorialVideo, tutorialThumbnail,
+]);
+const mediaTypes = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+};
+const pageRoles = new Map([
+  ['/index.html', 'student'], ['/learn.html', 'student'], ['/Teacher/index.html', 'teacher'],
+  [tutorialVideo, 'student'], [tutorialThumbnail, 'teacher'],
+]);
+
+async function sendVideo(req, res, file) {
+  const handle = await open(file);
+  try {
+    const { size } = await handle.stat();
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    const headers = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes' };
+    let start = 0;
+    let end = size - 1;
+    if (range) {
+      start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      end = range[1] && range[2] ? Math.min(end, Number(range[2])) : end;
+      if (start > end) {
+        res.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + size });
+        return res.end();
+      }
+      headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size;
+    }
+    res.writeHead(range ? 206 : 200, { ...headers, 'Content-Length': end - start + 1 });
+    if (req.method === 'HEAD' || size === 0) return res.end();
+    const stream = handle.createReadStream({ start, end });
+    stream.on('error', () => res.destroy());
+    res.once('close', () => stream.destroy());
+    stream.pipe(res);
+    await new Promise(resolve => stream.once('close', resolve));
+  } finally {
+    await handle.close();
+  }
+}
+
+function sessionHash(req) {
+  const match = (req.headers.cookie || '').match(/(?:^|;\s*)focusflow_session=([a-f0-9]{64})(?:;|$)/);
+  return match ? tokenHash(match[1]) : null;
+}
+
+function cookie(token, age, secure) {
+  const attributes = [cookieName + '=' + token, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=' + age];
+  if (secure) attributes.push('Secure');
+  return attributes.join('; ');
+}
+
+function respond(res, status, body, headers = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
+  res.end(JSON.stringify(body));
+}
+
+function failure(res, status, code, message) {
+  respond(res, status, { code, message });
+}
+
+async function readJson(req, limit) {
+  if (req.headers['content-type']?.split(';')[0]?.trim() !== 'application/json') return null;
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > limit) {
+      req.resume();
+      return null;
+    }
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return null; }
+}
+
+async function readLogin(req) {
+  const body = await readJson(req, 4096);
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = body?.password;
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+      || typeof password !== 'string' || password.length < 1 || password.length > 128) return null;
+  return { email, password, linkLine: body.linkLine === true };
+}
+
+function publicUser(row) {
+  return { id: row.id, email: row.email, name: row.display_name, role: row.role };
+}
+
+async function currentUser(db, req) {
+  const hash = sessionHash(req);
+  if (!hash) return null;
+  const { rows } = await db.query(`
+    SELECT u.id, u.email, u.display_name, u.role
+    FROM sessions s JOIN users u ON u.id = s.user_id
+    WHERE s.token_hash = $1 AND s.revoked_at IS NULL
+      AND s.expires_at > now() AND u.disabled_at IS NULL
+  `, [hash]);
+  return rows[0] || null;
+}
+
+export function createApp({ db, origin, lineSettings = readLineSettings(origin), lineFetcher = fetch, mediaDirectory = mediaRoot }) {
+  const secure = new URL(origin).protocol === 'https:';
+  const lineLogin = createLineLogin({ db, settings: lineSettings, secure, fetcher: lineFetcher });
+  const limits = new Map();
+  let nextSweep = 0;
+  let activeChecks = 0;
+
+  function admitLogin(ip) {
+    const now = Date.now();
+    if (now >= nextSweep) {
+      for (const [address, entry] of limits) {
+        if (entry.expires <= now) limits.delete(address);
+      }
+      nextSweep = now + 60_000;
+    }
+    const previous = limits.get(ip);
+    if (previous?.expires > now) {
+      if (previous.count >= 10) return false;
+      previous.count++;
+      return true;
+    }
+    if (limits.size >= 5000) return false;
+    limits.set(ip, { count: 1, expires: now + 60_000 });
+    return true;
+  }
+
+  async function establishSession(req, user) {
+    const token = sessionToken();
+    await db.query(`
+      WITH revoke_existing AS (
+        UPDATE sessions SET revoked_at = now()
+        WHERE token_hash = $4 AND revoked_at IS NULL
+      )
+      INSERT INTO sessions(token_hash, user_id, expires_at)
+      VALUES ($1, $2, now() + $3 * interval '1 second')
+    `, [tokenHash(token), user.id, sessionAge, sessionHash(req)]);
+    return cookie(token, sessionAge, secure);
+  }
+
+  async function login(req, res) {
+    if (!admitLogin(req.socket.remoteAddress) || activeChecks >= 4) {
+      return failure(res, 429, 'TOO_MANY_ATTEMPTS', '登入嘗試過多，請稍後再試。');
+    }
+    const input = await readLogin(req);
+    if (!input) return failure(res, 400, 'INVALID_LOGIN', '請輸入有效的 Email 與密碼。');
+    if (activeChecks >= 4) return failure(res, 429, 'TOO_MANY_ATTEMPTS', '登入忙碌，請稍後再試。');
+
+    activeChecks++;
+    try {
+      const { rows } = await db.query(
+        'SELECT * FROM users WHERE email = $1 AND disabled_at IS NULL', [input.email],
+      );
+      const user = rows[0];
+      const valid = await verifyPassword(input.password, user?.password_hash);
+      if (!user || !valid) return failure(res, 401, 'INVALID_CREDENTIALS', 'Email 或密碼不正確。');
+
+      if (input.linkLine) {
+        const link = await lineLogin.link(req, user);
+        if (link !== 'linked') {
+          return failure(res, 409, 'LINE_LINK_FAILED', link === 'conflict'
+            ? '這個 LINE 或 FocusFlow 帳號已綁定其他帳號。' : 'LINE 驗證已失效，請重新使用 LINE 登入。');
+        }
+      }
+      const session = await establishSession(req, user);
+      respond(res, 200, { data: publicUser(user) }, { 'Set-Cookie': lineLogin.enabled ? [session, lineLogin.clearTicket()] : session });
+    } finally {
+      activeChecks--;
+    }
+  }
+
+  async function api(req, res, url) {
+    const { pathname } = url;
+    if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin !== origin) {
+      return failure(res, 403, 'INVALID_ORIGIN', '請從 FocusFlow 網頁送出這個請求。');
+    }
+    if (req.method === 'GET' && pathname === lineAuthPath + '/status') {
+      return respond(res, 200, { data: await lineLogin.status(req) });
+    }
+    if (req.method === 'GET' && [lineAuthPath + '/start', lineAuthPath + '/callback'].includes(pathname)) {
+      if (!lineLogin.enabled) {
+        res.writeHead(303, { Location: '/login-page/index.html?line=unavailable' });
+        return res.end();
+      }
+      if (pathname.endsWith('/callback')) return lineLogin.callback(req, res, url, establishSession);
+      if (!admitLogin(req.socket.remoteAddress)) {
+        return failure(res, 429, 'TOO_MANY_ATTEMPTS', '登入嘗試過多，請稍後再試。');
+      }
+      return lineLogin.start(req, res);
+    }
+    if (req.method === 'POST' && pathname === '/api/v1/auth/login') return login(req, res);
+    if (req.method === 'POST' && pathname === '/api/v1/auth/logout') {
+      await db.query(
+        'UPDATE sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL',
+        [sessionHash(req)],
+      );
+      res.writeHead(204, { 'Set-Cookie': cookie('', 0, secure) });
+      return res.end();
+    }
+    const isProfile = pathname === '/api/v1/auth/me';
+    const isTeacherSession = pathname === '/api/v1/teacher/session';
+    const isStudioApi = pathname.startsWith('/api/v1/studio/') || pathname === '/api/v1/student/reels';
+    const isCourseApi = pathname === '/api/v1/courses' || pathname.startsWith('/api/v1/courses/') || pathname.startsWith('/api/v1/student/');
+    if (!isStudioApi && !isCourseApi && (req.method !== 'GET' || (!isProfile && !isTeacherSession))) {
+      return failure(res, 404, 'NOT_FOUND', '找不到這項 API。');
+    }
+    const user = await currentUser(db, req);
+    if (!user) return failure(res, 401, 'UNAUTHENTICATED', '請先登入。');
+    if (isStudioApi) {
+      let result;
+      if (pathname === '/api/v1/studio/upload' && req.method === 'POST') {
+        result = await uploadLesson(db, user, req, url, mediaDirectory);
+      } else {
+        const body = req.method === 'POST' ? await readJson(req, 64 * 1024) : null;
+        if (req.method === 'POST' && (!body || typeof body !== 'object' || Array.isArray(body))) {
+          return failure(res, 400, 'INVALID_JSON', '請提供有效的 JSON 資料。');
+        }
+        result = await studioApi(db, user, req.method, url, body);
+      }
+      if (result.status >= 400) return failure(res, result.status, 'STUDIO_ERROR', result.message);
+      return respond(res, result.status, { data: result.data });
+    }
+    if (isCourseApi) {
+      const hasBody = ['POST', 'PATCH', 'PUT'].includes(req.method);
+      const body = hasBody ? await readJson(req, 64 * 1024) : null;
+      if (hasBody && (!body || typeof body !== 'object' || Array.isArray(body))) {
+        return failure(res, 400, 'INVALID_JSON', '請提供有效的 JSON 資料。');
+      }
+      const result = await courseApi(db, user, req.method, pathname, body, url);
+      if (result.status === 204) { res.writeHead(204); return res.end(); }
+      if (result.code) return failure(res, result.status, result.code, result.message);
+      return respond(res, result.status, { data: result.data });
+    }
+    if (isTeacherSession && user.role !== 'teacher') {
+      return failure(res, 403, 'FORBIDDEN', '此功能僅供教師使用。');
+    }
+    return respond(res, 200, { data: publicUser(user) });
+  }
+
+  async function page(req, res, requestedPath, url) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      return failure(res, 405, 'METHOD_NOT_ALLOWED', '此頁面只接受 GET 與 HEAD。');
+    }
+    if (requestedPath === '/runtime-config.js') {
+      res.writeHead(200, { 'Content-Type': mediaTypes['.js'] });
+      return res.end(req.method === 'HEAD' ? undefined : 'window.focusFlowBackend = true;');
+    }
+    const uploadedVideo = /^\/media\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.mp4)$/.exec(requestedPath);
+    if (uploadedVideo) {
+      const user = await currentUser(db, req);
+      if (!user || !(await canWatchFile(db, user, requestedPath))) {
+        return failure(res, 404, 'VIDEO_NOT_FOUND', '找不到這部影片或沒有存取權限。');
+      }
+      return sendVideo(req, res, new URL(uploadedVideo[1], mediaDirectory));
+    }
+    const aliases = { '/': '/Homepage/index.html', '/Homepage': '/Homepage/index.html',
+      '/Homepage/': '/Homepage/index.html', '/Teacher': '/Teacher/index.html',
+      '/Teacher/': '/Teacher/index.html', '/login-page/': '/login-page/index.html' };
+    const pathname = aliases[requestedPath] || requestedPath;
+    if (!assets.has(pathname)) return failure(res, 404, 'NOT_FOUND', '找不到頁面。');
+
+    if (pathname === '/transcripts.js' || pathname === '/courses.js') {
+      const user = await currentUser(db, req);
+      if (user?.role !== 'student') return failure(res, 403, 'FORBIDDEN', '請用學生帳號登入。');
+      const body = pathname === '/courses.js'
+        ? 'const courses = ' + JSON.stringify(await studentCatalog(db, user)) + ';'
+        : 'const lessonTranscripts = {}; const estimatedTranscriptIds = new Set();';
+      res.writeHead(200, { 'Content-Type': mediaTypes['.js'], 'Cross-Origin-Resource-Policy': 'same-origin' });
+      return res.end(req.method === 'HEAD' ? undefined : body);
+    }
+    const role = pageRoles.get(pathname);
+    if (role) {
+      const user = await currentUser(db, req);
+      if (!user) {
+        res.writeHead(303, { Location: '/login-page/index.html' });
+        return res.end();
+      }
+      if (user.role !== role) return failure(res, 403, 'FORBIDDEN', '目前帳號無法開啟此頁面。');
+      if (pathname === '/learn.html') {
+        const slug = url.searchParams.get('course');
+        if (slug && !(await accessibleCourse(db, user, slug))) {
+          return failure(res, 404, 'COURSE_NOT_FOUND', '找不到這門課程或沒有存取權限。');
+        }
+      }
+      if ((pathname === tutorialVideo || pathname === tutorialThumbnail) &&
+          !(await canWatchFile(db, user, tutorialVideo.slice(1)))) {
+        return failure(res, 404, 'VIDEO_NOT_FOUND', '找不到這部影片或沒有存取權限。');
+      }
+    }
+    const file = new URL('.' + pathname, root);
+    if (pathname === tutorialVideo) return sendVideo(req, res, file);
+    const content = await readFile(file);
+    res.writeHead(200, { 'Content-Type': mediaTypes[extname(pathname)], 'Content-Length': content.length });
+    return res.end(req.method === 'HEAD' ? undefined : content);
+  }
+
+  return createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      const url = new URL(req.url, origin);
+      const { pathname } = url;
+      if (pathname === '/api/v1' || pathname.startsWith('/api/v1/')) await api(req, res, url);
+      else if (pathname === tutorialVideoPath) {
+        await page(req, res, tutorialVideo, url);
+      } else await page(req, res, pathname, url);
+    } catch (error) {
+      if (error.code === 'ENOENT') return failure(res, 404, 'NOT_FOUND', '找不到頁面。');
+      console.error('FocusFlow request failed:', error.code || error.name);
+      if (!res.headersSent) failure(res, 500, 'SERVER_ERROR', '服務暫時無法使用。');
+      else res.destroy();
+    }
+  });
+}
+
+async function main() {
+  const port = Number(process.env.PORT || 8732);
+  const host = process.env.HOST || '127.0.0.1';
+  const origin = new URL(process.env.PUBLIC_ORIGIN || `http://${host}:${port}`).origin;
+  if (process.env.NODE_ENV === 'production' && !origin.startsWith('https://')) {
+    throw new Error('Production PUBLIC_ORIGIN must use HTTPS');
+  }
+  const db = createPool();
+  try {
+    await db.query('SELECT id FROM users LIMIT 0');
+    await db.query('SELECT token_hash FROM sessions LIMIT 0');
+    await db.query('SELECT id FROM courses LIMIT 0');
+    await db.query('SELECT lesson_id FROM lesson_progress LIMIT 0');
+    await db.query('SELECT course_id FROM saved_courses LIMIT 0');
+    await db.query('SELECT id FROM short_scripts LIMIT 0');
+    if (readLineSettings(origin)) {
+      await db.query('SELECT subject FROM line_identities LIMIT 0');
+      await db.query('SELECT state_hash FROM line_login_attempts LIMIT 0');
+      await db.query('SELECT token_hash FROM line_link_tickets LIMIT 0');
+    }
+  } catch (error) {
+    await db.end();
+    throw new Error('Cannot open the database. Verify DATABASE_URL and run npm run db:migrate.', { cause: error });
+  }
+  const server = createApp({ db, origin });
+  server.on('error', error => {
+    console.error(error.message);
+    process.exitCode = 1;
+    void db.end();
+  });
+  server.listen(port, host, () => console.log(`FocusFlow AI listening at ${origin}/`));
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => server.close(() => void db.end()));
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}

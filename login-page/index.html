@@ -3,8 +3,30 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20width%3D%2232%22%20height%3D%2232%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%232b1b4f%22%2F%3E%3Cpath%20fill%3D%22%23ffc881%22%20fill-rule%3D%22evenodd%22%20d%3D%22M7%205%2026%2016%207%2027Z%20M12%2012.8v6.4l5.6-3.2Z%22%2F%3E%3C%2Fsvg%3E">
 <title>登入 / 註冊 · FocusFlow AI</title>
+<script src="../runtime-config.js"></script>
 <style>
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+  }
+
+  ::view-transition { background: #281444; }
+  ::view-transition-old(root), ::view-transition-new(root) {
+    mix-blend-mode: normal;
+  }
+  ::view-transition-old(root) {
+    animation: homepage-leave 460ms cubic-bezier(.35, 0, .5, 1) both;
+  }
+  ::view-transition-new(root) {
+    animation: login-enter 520ms cubic-bezier(.2, .65, .25, 1) both;
+  }
+  @keyframes homepage-leave {
+    to { opacity: 0; transform: translateY(-12px) scale(1.025); }
+  }
+  @keyframes login-enter {
+    from { opacity: 0; transform: translateY(18px) scale(.99); }
+  }
   :root {
     /* 取自山湖低多邊形插圖的紫色調 */
     --violet-800: #3f1a72;
@@ -317,7 +339,23 @@
     .form h1 { display: none; }
     .nav { display: none; }
   }
+  .btn-line { display: block; width: 100%; min-height: 44px; padding: 10px 14px;
+    border: 1px solid #147b50; border-radius: 12px; background: white; color: #116642;
+    font: inherit; font-weight: 700; cursor: pointer; }
+  .btn-line:hover:not(:disabled) { background: #e8f6ed; }
+  .btn-line:disabled { opacity: .55; cursor: default; }
+  #lineLoginHint { margin-top: 8px; }
+  #lineCancelLink { display: block; margin-top: 8px; font-size: 14px; color: var(--violet-700); }
+  #lineCancelLink[hidden] { display: none; }
 </style>
+<script>
+  function handleSkippedTransition(event) {
+    // An opted-out destination can cancel the browser's navigation transition.
+    event.viewTransition?.ready.catch(() => {});
+  }
+  window.addEventListener('pageswap', handleSkippedTransition);
+  window.addEventListener('pagereveal', handleSkippedTransition);
+</script>
 </head>
 <body>
   <main class="card" id="card">
@@ -326,17 +364,17 @@
     <section class="panel panel-login" id="panelLogin">
       <form class="form" id="loginForm">
         <h1>歡迎回來！</h1>
-        <p class="tagline">帳號登入準備中，請先選擇身分體驗。</p>
+        <p class="tagline" id="loginHint">請選擇身分體驗。</p>
 
-        <fieldset class="pending-fields" disabled aria-label="帳號登入欄位">
+        <fieldset class="pending-fields" disabled hidden aria-label="帳號登入欄位">
           <div class="field">
-            <input type="email" placeholder="Email" autocomplete="email" aria-label="Email">
+            <input type="email" name="email" placeholder="Email" autocomplete="email" aria-label="Email" maxlength="254" required>
           </div>
           <div class="field">
-            <input type="password" placeholder="密碼" autocomplete="current-password" aria-label="密碼">
+            <input type="password" name="password" placeholder="密碼" autocomplete="current-password" aria-label="密碼" maxlength="128" required>
             <button type="button" class="toggle-pw" aria-label="顯示密碼"></button>
           </div>
-          <button type="button" class="recovery">忘記密碼？</button>
+          <button type="button" class="recovery" disabled>忘記密碼？</button>
         </fieldset>
         <div class="field role-field">
           <label for="loginRole">身分</label>
@@ -347,20 +385,14 @@
           </select>
         </div>
 
-        <button type="submit" class="btn-primary">繼續</button>
+        <button type="submit" class="btn-primary" id="loginSubmit">繼續</button>
+        <p id="loginStatus" role="status" hidden></p>
+        <p id="previewLoginNotice" class="tagline" hidden>展示模式的操作不會同步。<a href="http://127.0.0.1:8732/login-page/index.html">前往資料庫登入</a></p>
 
-        <div class="divider">社群登入準備中</div>
-        <div class="socials">
-          <button type="button" class="social" aria-label="使用 Google 登入" disabled>
-            <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-          </button>
-          <button type="button" class="social" aria-label="使用 Apple 登入" disabled>
-            <svg viewBox="0 0 24 24" fill="#111"><path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.75-.78-2.88-.76-1.48.02-2.85.86-3.61 2.19-1.54 2.67-.39 6.62 1.11 8.79.73 1.06 1.6 2.25 2.75 2.2 1.1-.04 1.52-.71 2.85-.71 1.33 0 1.71.71 2.88.69 1.19-.02 1.94-1.08 2.67-2.14.84-1.23 1.19-2.42 1.21-2.48-.03-.01-2.32-.89-2.35-3.54zM14.2 6.13c.61-.74 1.02-1.76.91-2.78-.88.04-1.94.59-2.57 1.32-.56.65-1.06 1.69-.93 2.69.98.08 1.98-.5 2.59-1.23z"/></svg>
-          </button>
-          <button type="button" class="social" aria-label="使用 Facebook 登入" disabled>
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path fill="#fff" d="M15.12 15.47l.53-3.47h-3.33V9.75c0-.95.47-1.88 1.95-1.88h1.51V4.92s-1.37-.23-2.68-.23c-2.74 0-4.53 1.66-4.53 4.66V12H5.53v3.47h3.04V24a12.1 12.1 0 0 0 3.75 0v-8.53h2.8z"/></svg>
-          </button>
-        </div>
+        <div class="divider">或使用 LINE</div>
+        <button type="button" class="btn-line" id="lineLoginButton" disabled>使用 LINE 登入</button>
+        <p class="tagline" id="lineLoginHint" hidden></p>
+        <a id="lineCancelLink" href="index.html" hidden>取消綁定，使用一般登入</a>
 
         <p class="switch">還沒有帳號？<button type="button" data-mode="register">註冊</button></p>
       </form>
@@ -412,17 +444,70 @@
     </aside>
   </main>
 
+<script src="/auth-client.js"></script>
 <script>
   const card = document.getElementById('card');
   const panels = { login: document.getElementById('panelLogin'), register: document.getElementById('panelRegister') };
   const loginRole = document.getElementById('loginRole');
 
-  document.getElementById('loginForm').addEventListener('submit', event => {
+  const loginForm = document.getElementById('loginForm');
+  const loginSubmit = document.getElementById('loginSubmit');
+  const loginStatus = document.getElementById('loginStatus');
+  const lineButton = document.getElementById('lineLoginButton');
+  const lineHint = document.getElementById('lineLoginHint');
+  const lineCancel = document.getElementById('lineCancelLink');
+  const lineResult = new URLSearchParams(location.search).get('line');
+  let linkLine = false;
+  function showLineHint(text) {
+    lineHint.textContent = text;
+    lineHint.hidden = !text;
+  }
+  lineButton.addEventListener('click', () => location.assign('/api/v1/auth/line/start'));
+  if (window.focusFlowBackend) {
+    const credentials = loginForm.querySelector('fieldset');
+    credentials.disabled = false;
+    credentials.hidden = false;
+    loginRole.closest('.role-field').hidden = true;
+    loginRole.disabled = true;
+    document.getElementById('loginHint').textContent = '使用 FocusFlow 帳號登入。';
+    loginSubmit.textContent = '登入';
+    if (lineResult === 'link') loginSubmit.disabled = true;
+    window.focusFlowAuth.lineStatus().then(({ enabled, pending }) => {
+      linkLine = lineResult === 'link' && pending;
+      lineButton.disabled = !enabled || linkLine;
+      lineCancel.hidden = !linkLine;
+      if (linkLine) showLineHint('LINE 已驗證。請登入原有的 FocusFlow 帳號，完成首次綁定。');
+      else if (!enabled) showLineHint('LINE 登入尚未設定。');
+      else if (lineResult === 'cancelled') showLineHint('已取消 LINE 登入。');
+      else if (lineResult === 'disabled') showLineHint('這個 LINE 已綁定停用的 FocusFlow 帳號。');
+      else if (lineResult === 'failed' || lineResult === 'link') showLineHint('LINE 驗證未完成，請重新嘗試。');
+    }).catch(() => showLineHint('暫時無法確認 LINE 登入狀態。')).finally(() => {
+      if (lineResult === 'link') loginSubmit.disabled = false;
+    });
+  } else {
+    document.getElementById('previewLoginNotice').hidden = false;
+  }
+
+  loginForm.addEventListener('submit', async event => {
     event.preventDefault();
-    if (loginRole.value === 'student') {
-      window.location.assign('../index.html');
-    } else if (loginRole.value === 'teacher') {
-      window.location.assign('../Teacher/index.html');
+    if (!window.focusFlowBackend) {
+      window.location.assign(loginRole.value === 'teacher' ? '../Teacher/index.html' : '../index.html');
+      return;
+    }
+    loginSubmit.disabled = true;
+    loginStatus.hidden = true;
+    const { email, password } = loginForm.elements;
+    try {
+      const user = await window.focusFlowAuth.signIn(email.value, password.value, linkLine);
+      if (user.role === 'student') {
+        try { sessionStorage.setItem('focusflow.studentWelcome', String(Date.now())); } catch {}
+      }
+      window.location.assign(user.role === 'teacher' ? '../Teacher/index.html' : '../index.html');
+    } catch (error) {
+      loginStatus.textContent = error.message;
+      loginStatus.hidden = false;
+    } finally {
+      loginSubmit.disabled = false;
     }
   });
 

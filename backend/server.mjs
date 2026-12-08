@@ -386,11 +386,15 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
       }
       return sendVideo(req, res, new URL(uploadedVideo[1], mediaDirectory));
     }
-    const aliases = { '/': '/Homepage/index.html', '/Homepage': '/Homepage/index.html',
-      '/Homepage/': '/Homepage/index.html', '/Teacher': '/Teacher/index.html',
-      '/Teacher/': '/Teacher/index.html', '/login-page': '/login-page/index.html',
-      '/login-page/': '/login-page/index.html' };
-    const pathname = aliases[requestedPath] || requestedPath;
+    const aliases = new Map([
+      ['/', '/Homepage/index.html'], ['/homepage', '/Homepage/index.html'],
+      ['/homepage/index.html', '/Homepage/index.html'],
+      ['/teacher', '/Teacher/index.html'], ['/teacher/index.html', '/Teacher/index.html'],
+      ['/admin', '/Admin/index.html'], ['/admin/index.html', '/Admin/index.html'],
+      ['/login-page', '/login-page/index.html'],
+    ]);
+    const routeKey = requestedPath.toLowerCase().replace(/\/$/, '') || '/';
+    const pathname = aliases.get(routeKey) || requestedPath;
     if (!assets.has(pathname)) return failure(res, 404, 'NOT_FOUND', '找不到頁面。');
 
     if (pathname === '/transcripts.js' || pathname === '/courses.js') {
@@ -494,3 +498,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 1;
   });
 }
+

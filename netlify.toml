@@ -2,7 +2,7 @@
   command = "npm run db:migrate"
 
 [server]
-  included_files = [
+  includedFiles = [
     "*.html", "*.js", "*.css", "*.svg",
     "Homepage/**", "Teacher/index.html", "Admin/index.html",
     "login-page/**", "outputs/*.mp4", "outputs/*.jpg",

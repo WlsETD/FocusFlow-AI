@@ -49,6 +49,13 @@ export async function seed(client, env = process.env) {
     throw new Error('Set two different seed passwords of 12–128 characters, or use the local demo passwords on loopback');
   }
 
+  if (env.SEED_ADMIN_PASSWORD) {
+    const password = env.SEED_ADMIN_PASSWORD;
+    if (!(localDatabase && password === 'admin') && (password.length < 12 || password.length > 128)) {
+      throw new Error('Admin seed password must be 12–128 characters');
+    }
+    accounts.push(['admin@test.com', '管理員', 'admin', password]);
+  }
   const rows = await Promise.all(accounts.map(async ([email, name, role, password]) =>
     [randomUUID(), email, name, role, await hashPassword(password)]));
   await client.query('BEGIN');

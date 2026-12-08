@@ -30,7 +30,7 @@ header .bar {
   height: 12px;
   flex: none;
   border: 1.5px solid currentColor;
-  border-radius: 4px;
+  border-radius: 2.56px;
 }
 
 .report-icon::after {
@@ -45,11 +45,20 @@ header .bar {
 }
 
 .report-dialog {
+  --ff-line: #ded3ed;
+  --ff-control-line: #cdbbdf;
+  --ff-text: #241642;
+  --ff-muted: #67557c;
+  --ff-surface: #faf7fd;
+  --ff-violet: #592997;
+  --ff-violet-dark: #452073;
+  --ff-tint: #f2eafa;
+  --ff-focus: #a16cd4;
   width: min(560px, calc(100% - 24px));
   max-height: calc(100% - 24px);
   padding: clamp(18px, 4vw, 28px);
   border: 1px solid var(--ff-line);
-  border-radius: 16px;
+  border-radius: 10.24px;
   color: var(--ff-text);
   background: #fff;
   box-shadow: 0 18px 46px #24113f33;
@@ -94,7 +103,7 @@ header .bar {
   min-height: 44px;
   padding: 9px 12px;
   border: 1px solid var(--ff-control-line);
-  border-radius: 8px;
+  border-radius: 5.12px;
   color: inherit;
   background: var(--ff-surface);
   font: inherit;
@@ -107,7 +116,7 @@ header .bar {
   margin-inline-end: 8px;
   padding: 8px 12px;
   border: 1px solid var(--ff-line);
-  border-radius: 8px;
+  border-radius: 5.12px;
   color: var(--ff-violet);
   background: var(--ff-tint);
   font: inherit;
@@ -123,9 +132,18 @@ header .bar {
 
 .report-dialog .report-attachment-error { margin: 0; color: #972e25; font-size: 14px; }
 .report-attachment-error:empty { display: none; }
-.report-button-secondary { border-color: var(--ff-line); color: var(--ff-violet); background: #fff; }
+.report-dialog button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.report-dialog .report-button-secondary { border-color: var(--ff-line); color: var(--ff-violet); background: #fff; }
 .report-button-secondary:hover { background: var(--ff-tint); }
-.report-close { width: 44px; padding: 0; font-size: 24px; }
+.report-dialog .report-close { width: 44px; padding: 0; font-size: 24px; }
 .report-clear { justify-self: start; }
 
 .report-status { min-height: 1.55em; color: var(--ff-muted); font-size: 14px; }

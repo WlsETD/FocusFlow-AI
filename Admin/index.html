@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FocusFlow 管理員</title>
+<link rel="stylesheet" href="/site-font.css">
+<style>
+  body { margin: 24px; color: #241642; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 12px; border: 1px solid #ddd; text-align: start; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+  textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+  main { overflow-x: auto; }
+</style>
+<header><h1>問題回報</h1><button id="logout">登出</button></header>
+<main>
+  <p id="status" role="status"></p>
+  <table>
+    <thead><tr><th>回報人</th><th>類型與影響</th><th>問題內容</th><th>管理員回覆</th></tr></thead>
+    <tbody id="reports"></tbody>
+  </table>
+  <button id="more" type="button" hidden>載入更早的回報</button>
+</main>
+<script src="/auth-client.js"></script>
+<script>
+  const table = document.querySelector('#reports');
+  const status = document.querySelector('#status');
+  const more = document.querySelector('#more');
+  let before = '';
+  async function load() {
+    const response = await fetch('/api/v1/admin/reports' + (before ? '?before=' + encodeURIComponent(before) : ''));
+    if (!response.ok) throw new Error('無法載入問題回報。');
+    const { data } = await response.json();
+    if (!data.length && !before) status.textContent = '目前沒有問題回報。';
+    for (const report of data) {
+      const row = table.insertRow();
+      row.insertCell().textContent = report.email + '\n' + new Date(report.created_at).toLocaleString('zh-TW');
+      row.insertCell().textContent = report.category + '\n' + report.impact;
+      row.insertCell().textContent = report.description;
+      const cell = row.insertCell();
+      const form = document.createElement('form');
+      const reply = document.createElement('textarea');
+      reply.required = true;
+      reply.maxLength = 2000;
+      reply.setAttribute('aria-label', '回覆案件 ' + report.id);
+      reply.value = report.reply || '';
+      const save = document.createElement('button');
+      save.textContent = '儲存回覆';
+      form.append(reply, save);
+      cell.append(form);
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        save.disabled = true;
+        try {
+          const result = await fetch('/api/v1/admin/reports/' + report.id, {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reply: reply.value }),
+          });
+          if (!result.ok) throw new Error('回覆儲存失敗。');
+          status.textContent = '案件 #' + report.id + ' 的回覆已儲存。';
+        } catch (error) { status.textContent = error.message; }
+        finally { save.disabled = false; }
+      });
+    }
+    if (data.length) before = data.at(-1).id;
+    more.hidden = data.length < 50;
+  }
+  more.onclick = async () => {
+    more.disabled = true;
+    try { await load(); }
+    catch (error) { status.textContent = error.message; }
+    finally { more.disabled = false; }
+  };
+  document.querySelector('#logout').onclick = () => window.focusFlowAuth.signOut().catch(error => { status.textContent = error.message; });
+  load().catch(error => { status.textContent = error.message; });
+</script>
+</html>

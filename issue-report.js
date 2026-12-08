@@ -1,7 +1,7 @@
 (() => {
   // 填入收件 API 網址。以 multipart/form-data 接收 POST，成功時回傳 { "ok": true }。
   // 跨網域 API 須允許網站來源的 CORS。
-  const reportEndpoint = '';
+  const reportEndpoint = window.focusFlowBackend ? '/api/v1/reports' : '';
   const triggers = document.querySelectorAll('.report-trigger, [data-report-open]');
   const dialog = document.createElement('dialog');
   dialog.className = 'report-dialog';
@@ -12,7 +12,7 @@
       <h2 id="report-title">回報問題</h2>
       <button class="report-button-secondary report-close" type="button" data-report-close aria-label="關閉回報表單">×</button>
     </div>
-    <p id="report-intro" class="report-dialog-intro">描述你遇到的狀況，也可以附上截圖。</p>
+    <p id="report-intro" class="report-dialog-intro">描述你遇到的狀況。</p>
     <form enctype="multipart/form-data" method="post">
       <fieldset class="report-fields">
         <div class="report-field">
@@ -77,8 +77,62 @@
   submit.disabled = !reportEndpoint;
   if (!reportEndpoint) status.textContent = '回報功能尚未開放送出。';
 
+  const history = document.createElement('ul');
+  history.setAttribute('aria-label', '最近的回報與管理員回覆');
+  form.after(history);
+  if (reportEndpoint) {
+    const fileField = attachments.closest('.report-field');
+    if (fileField) fileField.hidden = true;
+    attachments.disabled = true;
+  }
+  async function refreshUnread() {
+    if (!reportEndpoint || document.hidden) return;
+    try {
+      const response = await fetch(reportEndpoint + '/unread');
+      if (!response.ok) return;
+      const { data } = await response.json();
+      for (const trigger of triggers) {
+        let badge = trigger.querySelector('.report-unread');
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'report-unread';
+          trigger.append(badge);
+        }
+        badge.textContent = data.count ? ' (' + data.count + ')' : '';
+      }
+    } catch {}
+  }
+  if (reportEndpoint) {
+    void refreshUnread();
+    window.addEventListener('focus', refreshUnread);
+    document.addEventListener('visibilitychange', refreshUnread);
+    setInterval(refreshUnread, 30000);
+  }
   for (const trigger of triggers) {
-    trigger.addEventListener('click', () => dialog.showModal());
+    trigger.addEventListener('click', async () => {
+      dialog.showModal();
+      if (!reportEndpoint) return;
+      try {
+        const response = await fetch(reportEndpoint);
+        if (!response.ok) throw new Error();
+        const { data } = await response.json();
+        const displayedReplies = data.filter(report => report.reply && report.replied_at)
+          .map(report => ({ id: report.id, replied_at: report.replied_at }));
+        history.replaceChildren(...data.map(report => {
+          const item = document.createElement('li');
+          item.textContent = '#' + report.id + ' ' + report.description + ' · ' + (report.reply || '待回覆');
+          return item;
+        }));
+        if (displayedReplies.length) {
+          const marked = await fetch(reportEndpoint + '/read', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reports: displayedReplies }),
+          });
+          if (!marked.ok) throw new Error();
+        }
+        void refreshUnread();
+      } catch { history.textContent = '暫時無法載入回報紀錄。'; }
+    });
   }
   for (const button of closeButtons) {
     button.addEventListener('click', () => dialog.close());
@@ -142,7 +196,8 @@
     try {
       const response = await fetch(reportEndpoint, {
         method: 'POST',
-        body,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({category:body.get('category'), impact:body.get('impact'), description:message}),
         signal: AbortSignal.timeout(20000)
       });
       const receipt = response.ok ? await response.json() : null;

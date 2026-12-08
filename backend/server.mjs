@@ -1,19 +1,23 @@
 import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { open, readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createPool } from './database.mjs';
+import { handleLineWebhook, readBotSettings, webhookPath } from './line-bot.mjs';
+import { practiceApi, practicePath } from './practice-api.mjs';
+import { answerCourseQuestion, openAIClient } from './openai-qa.mjs';
 import { createLineLogin, lineAuthPath, readLineSettings } from './line-login.mjs';
 import { accessibleCourse, canWatchFile, courseApi, studentCatalog, tutorialVideo, tutorialThumbnail } from './courses.mjs';
 import { mediaRoot, studioApi, uploadLesson } from './teacher-studio.mjs';
-import { sessionToken, tokenHash, verifyPassword } from './credentials.mjs';
+import { hashPassword, sessionToken, tokenHash, verifyPassword } from './credentials.mjs';
 
 const root = new URL('../', import.meta.url);
 const sessionAge = 8 * 60 * 60;
 const cookieName = 'focusflow_session';
 const tutorialVideoPath = encodeURI(tutorialVideo);
 const assets = new Set([
-  '/Homepage/index.html', '/index.html', '/learn.html', '/Teacher/index.html', '/login-page/index.html',
+  '/Admin/index.html', '/Homepage/index.html', '/index.html', '/learn.html', '/Teacher/index.html', '/login-page/index.html',
   '/courses.js', '/transcripts.js', '/progress.js', '/practice.js',
   '/issue-report.js', '/issue-report.css', '/site-font.css', '/student-menu.js', '/student-menu.css',
   '/auth-client.js', '/studio.js', '/preview-play.svg', '/login-page/bg.webp', '/login-page/bg-sunset.webp',
@@ -30,7 +34,7 @@ const mediaTypes = {
   '.jpg': 'image/jpeg',
 };
 const pageRoles = new Map([
-  ['/index.html', 'student'], ['/learn.html', 'student'], ['/Teacher/index.html', 'teacher'],
+  ['/Admin/index.html', 'admin'], ['/index.html', 'student'], ['/learn.html', 'student'], ['/Teacher/index.html', 'teacher'],
   [tutorialVideo, 'student'], [tutorialThumbnail, 'teacher'],
 ]);
 
@@ -123,7 +127,7 @@ async function currentUser(db, req) {
   return rows[0] || null;
 }
 
-export function createApp({ db, origin, lineSettings = readLineSettings(origin), lineFetcher = fetch, mediaDirectory = mediaRoot }) {
+export function createApp({ db, origin, lineSettings = readLineSettings(origin), lineFetcher = fetch, mediaDirectory = mediaRoot, botSettings = readBotSettings(origin), botFetcher = fetch, aiClient = openAIClient() }) {
   const secure = new URL(origin).protocol === 'https:';
   const lineLogin = createLineLogin({ db, settings: lineSettings, secure, fetcher: lineFetcher });
   const limits = new Map();
@@ -212,6 +216,31 @@ export function createApp({ db, origin, lineSettings = readLineSettings(origin),
       }
       return lineLogin.start(req, res);
     }
+    if (req.method === 'POST' && pathname === '/api/v1/auth/register') {
+      if (!admitLogin('register:' + req.socket.remoteAddress) || activeChecks >= 4) {
+        return failure(res, 429, 'TOO_MANY_ATTEMPTS', '註冊嘗試過多，請稍後再試。');
+      }
+      const input = await readJson(req, 4096);
+      const name = typeof input?.name === 'string' ? input.name.trim() : '';
+      const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
+      const password = input?.password;
+      if (!name || name.length > 60 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+          || typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password, 'utf8') > 256) {
+        return failure(res, 400, 'INVALID_REGISTRATION', '請填寫有效的暱稱與 Email，密碼需至少 8 字。');
+      }
+      activeChecks++;
+      try {
+        const hash = await hashPassword(password);
+        const result = await db.query(`
+          INSERT INTO users(id,email,display_name,role,password_hash)
+          VALUES($1,$2,$3,'student',$4) ON CONFLICT(email) DO NOTHING RETURNING *
+        `, [randomUUID(), email, name, hash]);
+        if (!result.rows.length) return failure(res, 409, 'EMAIL_EXISTS', '此 Email 已註冊，請直接登入。');
+        const user = result.rows[0];
+        const session = await establishSession(req, user);
+        return respond(res, 201, { data: publicUser(user) }, { 'Set-Cookie': session });
+      } finally { activeChecks--; }
+    }
     if (req.method === 'POST' && pathname === '/api/v1/auth/login') return login(req, res);
     if (req.method === 'POST' && pathname === '/api/v1/auth/logout') {
       await db.query(
@@ -220,6 +249,59 @@ export function createApp({ db, origin, lineSettings = readLineSettings(origin),
       );
       res.writeHead(204, { 'Set-Cookie': cookie('', 0, secure) });
       return res.end();
+    }
+    const adminReport = /^\/api\/v1\/admin\/reports(?:\/([1-9]\d{0,17}))?$/.exec(pathname);
+    if (adminReport || ['/api/v1/reports', '/api/v1/reports/unread', '/api/v1/reports/read'].includes(pathname)) {
+      const user = await currentUser(db, req);
+      if (!user) return failure(res, 401, 'UNAUTHENTICATED', '請先登入。');
+      if (pathname === '/api/v1/reports/unread' && req.method === 'GET') {
+        const { rows } = await db.query(
+          'SELECT count(*)::int AS count FROM issue_reports WHERE user_id=$1 AND reply IS NOT NULL AND (reply_read_at IS NULL OR reply_read_at < replied_at)', [user.id],
+        );
+        return respond(res, 200, { data: rows[0] });
+      }
+      if (pathname === '/api/v1/reports/read' && req.method === 'POST') {
+        const body = await readJson(req, 8192);
+        if (!Array.isArray(body?.reports) || body.reports.length > 20 || body.reports.some(item =>
+          !/^[1-9]\d{0,17}$/.test(String(item?.id)) || typeof item.replied_at !== 'string' || Number.isNaN(Date.parse(item.replied_at)))) {
+          return failure(res, 400, 'INVALID_REPORTS', '回覆資料格式不正確。');
+        }
+        for (const item of body.reports) {
+          await db.query('UPDATE issue_reports SET reply_read_at=now() WHERE id=$1 AND user_id=$2 AND replied_at=$3 AND reply IS NOT NULL', [item.id, user.id, item.replied_at]);
+        }
+        return respond(res, 200, { ok: true });
+      }
+      if (adminReport) {
+        if (user.role !== 'admin') return failure(res, 403, 'FORBIDDEN', '僅管理員可操作。');
+        if (!adminReport[1] && req.method === 'GET') {
+          const before = url.searchParams.get('before');
+          if (before && !/^[1-9]\d{0,17}$/.test(before)) return failure(res, 400, 'INVALID_CURSOR', '分頁參數無效。');
+          const { rows } = await db.query(
+            'SELECT r.id,r.category,r.impact,r.description,r.reply,r.created_at,u.email FROM issue_reports r JOIN users u ON u.id=r.user_id WHERE ($1::bigint IS NULL OR r.id < $1) ORDER BY r.id DESC LIMIT 50', [before || null],
+          );
+          return respond(res, 200, { data: rows });
+        }
+        if (adminReport[1] && req.method === 'PATCH') {
+          const body = await readJson(req, 16384);
+          const reply = typeof body?.reply === 'string' ? body.reply.trim() : '';
+          if (!reply || reply.length > 2000) return failure(res, 400, 'INVALID_REPLY', '請輸入 1 至 2000 字的回覆。');
+          const result = await db.query('UPDATE issue_reports SET reply=$2,replied_by=$3,replied_at=now() WHERE id=$1 RETURNING id', [adminReport[1],reply,user.id]);
+          if (!result.rows.length) return failure(res, 404, 'REPORT_NOT_FOUND', '找不到回報。');
+          return respond(res, 200, { ok: true });
+        }
+      } else if (req.method === 'GET') {
+        const { rows } = await db.query('SELECT id,description,reply,created_at,replied_at FROM issue_reports WHERE user_id=$1 ORDER BY id DESC LIMIT 20', [user.id]);
+        return respond(res, 200, { data: rows });
+      } else if (req.method === 'POST') {
+        const body = await readJson(req, 16384);
+        const fields = [body?.category,body?.impact,body?.description].map(value => typeof value === 'string' ? value.trim() : '');
+        if (fields.some((value,index) => !value || value.length > (index === 2 ? 2000 : 100))) {
+          return failure(res, 400, 'INVALID_REPORT', '請檢查回報類型、影響程度與描述。');
+        }
+        const { rows } = await db.query('INSERT INTO issue_reports(user_id,category,impact,description) VALUES($1,$2,$3,$4) RETURNING id', [user.id,...fields]);
+        return respond(res, 201, { ok: true, id: rows[0].id });
+      }
+      return failure(res, 405, 'METHOD_NOT_ALLOWED', '不支援這個操作。');
     }
     const isProfile = pathname === '/api/v1/auth/me';
     const isTeacherSession = pathname === '/api/v1/teacher/session';
@@ -230,23 +312,50 @@ export function createApp({ db, origin, lineSettings = readLineSettings(origin),
     }
     const user = await currentUser(db, req);
     if (!user) return failure(res, 401, 'UNAUTHENTICATED', '請先登入。');
+    if (pathname === '/api/v1/student/join-course' && req.method === 'POST' && !admitLogin('invite:' + req.socket.remoteAddress)) {
+      return failure(res, 429, 'TOO_MANY_ATTEMPTS', '嘗試次數過多，請稍後再試。');
+    }
+    const aiRoute = /^\/api\/v1\/student\/courses\/([a-z0-9-]+)\/questions$/.exec(pathname);
+    if (aiRoute && ['GET', 'POST'].includes(req.method)) {
+      if (user.role !== 'student') return failure(res, 403, 'FORBIDDEN', '請使用學生帳號。');
+      const course = await accessibleCourse(db, user, aiRoute[1]);
+      if (!course) return failure(res, 404, 'COURSE_NOT_FOUND', '找不到課程或沒有修課權限。');
+      if (req.method === 'GET') {
+        const { rows } = await db.query(
+          'SELECT question, answer, citations, created_at FROM course_question_history WHERE student_id = $1 AND course_id = $2 ORDER BY id DESC LIMIT 20',
+          [user.id, course.id],
+        );
+        return respond(res, 200, { data: rows });
+      }
+      const body = await readJson(req, 4096);
+      const result = await answerCourseQuestion(db, user, aiRoute[1], body?.question, aiClient);
+      if (result.status !== 200) return failure(res, result.status, 'AI_QUESTION_FAILED', result.message);
+      await db.query(
+        'INSERT INTO course_question_history(student_id, course_id, question, answer, citations) VALUES ($1,$2,$3,$4,$5)',
+        [user.id, course.id, body.question.trim(), result.data.answer, JSON.stringify(result.data.citations)],
+      );
+      return respond(res, 200, { data: result.data });
+    }
     if (isStudioApi) {
       let result;
       if (pathname === '/api/v1/studio/upload' && req.method === 'POST') {
         result = await uploadLesson(db, user, req, url, mediaDirectory);
       } else {
-        const body = req.method === 'POST' ? await readJson(req, 64 * 1024) : null;
+        const practice = practicePath.exec(pathname);
+        const body = req.method === 'POST' ? await readJson(req, (practice ? 192 : 64) * 1024) : null;
         if (req.method === 'POST' && (!body || typeof body !== 'object' || Array.isArray(body))) {
           return failure(res, 400, 'INVALID_JSON', '請提供有效的 JSON 資料。');
         }
-        result = await studioApi(db, user, req.method, url, body);
+        result = practice
+          ? await practiceApi(db, user, req.method, practice, body, aiClient)
+          : await studioApi(db, user, req.method, url, body, aiClient);
       }
       if (result.status >= 400) return failure(res, result.status, 'STUDIO_ERROR', result.message);
       return respond(res, result.status, { data: result.data });
     }
     if (isCourseApi) {
       const hasBody = ['POST', 'PATCH', 'PUT'].includes(req.method);
-      const body = hasBody ? await readJson(req, 64 * 1024) : null;
+      const body = hasBody ? await readJson(req, pathname === '/api/v1/courses' || /^\/api\/v1\/courses\/[a-f0-9-]+$/i.test(pathname) ? 720 * 1024 : 64 * 1024) : null;
       if (hasBody && (!body || typeof body !== 'object' || Array.isArray(body))) {
         return failure(res, 400, 'INVALID_JSON', '請提供有效的 JSON 資料。');
       }
@@ -324,7 +433,11 @@ export function createApp({ db, origin, lineSettings = readLineSettings(origin),
     try {
       const url = new URL(req.url, origin);
       const { pathname } = url;
-      if (pathname === '/api/v1' || pathname.startsWith('/api/v1/')) await api(req, res, url);
+      if (pathname === webhookPath) {
+        const status = await handleLineWebhook(req, db, botSettings, botFetcher, aiClient);
+        res.writeHead(status);
+        res.end();
+      } else if (pathname === '/api/v1' || pathname.startsWith('/api/v1/')) await api(req, res, url);
       else if (pathname === tutorialVideoPath) {
         await page(req, res, tutorialVideo, url);
       } else await page(req, res, pathname, url);
@@ -352,6 +465,7 @@ async function main() {
     await db.query('SELECT lesson_id FROM lesson_progress LIMIT 0');
     await db.query('SELECT course_id FROM saved_courses LIMIT 0');
     await db.query('SELECT id FROM short_scripts LIMIT 0');
+    if (readBotSettings(origin)) await db.query('SELECT event_id FROM line_bot_events LIMIT 0');
     if (readLineSettings(origin)) {
       await db.query('SELECT subject FROM line_identities LIMIT 0');
       await db.query('SELECT state_hash FROM line_login_attempts LIMIT 0');

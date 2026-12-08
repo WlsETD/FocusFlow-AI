@@ -18,7 +18,7 @@
 .student-menu { position: relative; z-index: 5; color: var(--ff-text); }
 .student-menu summary {
   min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 8px 14px;
-  border-radius: 8px; border: 1px solid #ffffff57; background: #ffffff12;
+  border-radius: 5.12px; border: 1px solid #ffffff57; background: #ffffff12;
   color: white; font-weight: 700; cursor: pointer; list-style: none;
 }
 .student-menu summary::-webkit-details-marker { display: none; }
@@ -31,16 +31,16 @@
 .student-panel {
   position: absolute; right: 0; top: calc(100% + 6px); width: min(292px, 92vw);
   max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); overflow-y: auto;
-  padding: 12px; background: white; border: 1px solid var(--ff-line); border-radius: 14px;
+  padding: 12px; background: white; border: 1px solid var(--ff-line); border-radius: 8.96px;
   box-shadow: 0 12px 30px #24113f2b; line-height: 1.5;
 }
 .student-panel dl { margin: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.student-panel dl div { padding: 9px 10px; border-radius: 8px; background: var(--ff-tint); }
+.student-panel dl div { padding: 9px 10px; border-radius: 5.12px; background: var(--ff-tint); }
 .student-panel dt { font-size: 13px; color: var(--ff-muted); }
 .student-panel dd { margin: 3px 0 0; color: var(--ff-violet-dark); font-size: 16px; font-weight: 700; }
 .student-panel-link {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  min-height: 44px; margin-top: 8px; padding: 5px 10px; border-radius: 8px;
+  min-height: 44px; margin-top: 8px; padding: 5px 10px; border-radius: 5.12px;
   color: var(--ff-violet); font-weight: 700; text-decoration: none;
 }
 .student-panel-link:hover { background: var(--ff-tint); }
@@ -54,7 +54,7 @@
 }
 .student-metrics > div {
   min-width: 0; min-height: 116px; padding: 16px; border: 1px solid var(--ff-line);
-  border-radius: 14px; background: var(--ff-tint);
+  border-radius: 8.96px; background: var(--ff-tint);
 }
 .student-metrics dt { color: var(--ff-muted); font-size: 14px; font-weight: 700; }
 .student-metrics dd {
@@ -66,7 +66,7 @@
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 18px;
 }
 .study-card {
-  min-width: 0; min-height: 156px; padding: 18px; border: 1px solid var(--ff-line); border-radius: 14px; background: #fff;
+  min-width: 0; min-height: 156px; padding: 18px; border: 1px solid var(--ff-line); border-radius: 8.96px; background: #fff;
 }
 .study-card-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
 .study-card-heading a { gap: 5px; }

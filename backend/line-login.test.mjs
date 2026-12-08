@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
@@ -39,7 +39,20 @@ test('LINE authorization binds a verified identity to an existing account and re
     return Response.json({ iss: 'https://access.line.me', aud: settings.channelId, sub: lineSubject,
       exp: Math.floor(Date.now() / 1000) + 300 });
   };
-  const server = createApp({ db, origin, lineSettings: settings, lineFetcher });
+  const botSettings = { loginChannelId: settings.channelId, origin: 'https://focusflow.example', secret: 'bot-test-secret', token: 'bot-test-token' };
+  const replies = [];
+  const botFetcher = async (url, options) => {
+    assert.equal(url, 'https://api.line.me/v2/bot/message/reply');
+    assert.equal(options.headers.Authorization, 'Bearer bot-test-token');
+    replies.push(JSON.parse(options.body).messages[0].text);
+    return new Response(null, { status: 200 });
+  };
+  const aiRequests = [];
+  const aiClient = { responses: { create: async request => {
+    aiRequests.push(request);
+    return { output_text: '變數可以用來儲存資料。' };
+  } } };
+  const server = createApp({ db, origin, lineSettings: settings, lineFetcher, botSettings, botFetcher, aiClient });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(async () => {
@@ -99,7 +112,43 @@ test('LINE authorization binds a verified identity to an existing account and re
   assert.equal((await profile.json()).data.id, user.id);
   assert.equal((await call('/api/v1/teacher/session', cookie(direct, 'focusflow_session'))).status, 403);
 
+  const owner = (await db.query("SELECT id FROM users WHERE role = 'teacher'")).rows[0].id;
+  const lesson = randomUUID();
+  const enrollment = randomUUID();
+  await db.query("INSERT INTO courses(id,owner_id,slug,title,status) VALUES($1,$2,'line-course','LINE 測試課程','published')",[lesson,owner]);
+  await db.query("INSERT INTO enrollments(id,course_id,student_id,status) VALUES($1,$2,$3,'active')",[enrollment,lesson,user.id]);
+  await db.query('INSERT INTO lessons(id,course_id,payload,segments) VALUES($1,$2,$3,$4)',
+    [randomUUID(),lesson,{title:'變數練習'}, JSON.stringify([[65,72,'本節示範如何宣告變數。']])]);
+  function webhook(eventId, valid = true, text = '課程') {
+    const body = JSON.stringify({ events: [{
+      type: 'message', mode: 'active', source: { type: 'user', userId: lineSubject },
+      message: { type: 'text', text }, webhookEventId: eventId, replyToken: 'test-reply',
+    }] });
+    const signature = createHmac('sha256', valid ? botSettings.secret : 'wrong-key').update(body).digest('base64');
+    return fetch('http://127.0.0.1:' + server.address().port + '/api/v1/line/webhook', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Line-Signature': signature }, body,
+    });
+  }
+  assert.equal((await webhook('event-1', false)).status, 401);
+  assert.equal((await db.query('SELECT event_id FROM line_bot_events')).rows.length, 0);
+  assert.equal((await webhook('event-1')).status, 200);
+  assert.equal((await webhook('event-1')).status, 200);
+  assert.equal(replies.length, 1);
+  assert.match(replies[0], /LINE 測試課程/);
+  assert.equal((await webhook('event-search', true, '變數')).status, 200);
+  assert.match(replies.at(-1), /變數可以用來儲存資料/);
+  assert.equal(aiRequests.length, 1);
+  assert.match(replies.at(-1), /episode=1&t=65/);
+  await db.query("UPDATE enrollments SET status='revoked' WHERE id=$1",[enrollment]);
+  assert.equal((await webhook('event-2')).status, 200);
+  assert.equal(replies.at(-1), '目前沒有可學習的課程。');
+  assert.equal((await webhook('event-revoked-search', true, '變數')).status, 200);
+  assert.match(replies.at(-1), /找不到相關逐字稿/);
+  assert.equal(aiRequests.length, 1);
+
   lineSubject = 'U' + 'b'.repeat(32);
+  assert.equal((await webhook('event-3')).status, 200);
+  assert.match(replies.at(-1), /綁定學生帳號/);
   const [other, otherState] = await begin();
   const otherTicket = cookie(await call(other, otherState), 'focusflow_line_ticket');
   assert.equal((await call('/api/v1/auth/login', otherTicket, body)).status, 409);

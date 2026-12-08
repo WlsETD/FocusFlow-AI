@@ -33,7 +33,7 @@
     .mark { width: 26px; height: 23px; border-block: 5px solid var(--ff-amber); transform: skew(-16deg); }
     .mark::after { content: ""; display: block; width: 18px; margin-top: 4px; border-top: 5px solid var(--ff-amber); }
     .ask { padding: 0 20px 20px; }
-    .ask input { display: block; width: 100%; margin: 8px 0; padding: 12px; font: inherit; border: 1px solid var(--ff-control-line); border-radius: 8px; }
+    .ask input { display: block; width: 100%; margin: 8px 0; padding: 12px; font: inherit; border: 1px solid var(--ff-control-line); border-radius: 5.12px; }
     .ask p { margin: 8px 0; }
     .practice { padding: 0 20px 20px; }
     .practice p { margin: 0 0 12px; }
@@ -56,7 +56,7 @@
     p { line-height: 1.65; }
     .intro { margin: 8px 0 28px; color: var(--muted); }
     .layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); gap: 22px; align-items: start; }
-    .panel { border: 1px solid var(--line); background: white; border-radius: 16px; overflow: hidden; }
+    .panel { border: 1px solid var(--line); background: white; border-radius: 10.24px; overflow: hidden; }
     .sidebar, .video-column { display: grid; gap: 16px; min-width: 0; }
     .transcript-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
     .transcript-follow {
@@ -80,20 +80,20 @@
     }
     .transcript-list .jump { padding: 6px 9px; }
     .episodes { display: grid; gap: 8px; padding: 0 18px 18px; }
-    .episodes a { display: block; padding: 12px; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+    .episodes a { display: block; padding: 12px; color: var(--accent); border: 1px solid var(--line); border-radius: 5.12px; text-decoration: none; }
     .episodes a:hover { text-decoration: underline; }
     .episodes a[aria-current] { font-weight: 700; background: var(--ff-tint); border-color: var(--ff-control-line); }
     .section-title { padding: 20px 22px; }
-    .section-title::before { content: ""; width: 5px; height: 20px; border-radius: 3px; background: var(--ff-orange); }
+    .section-title::before { content: ""; width: 5px; height: 20px; border-radius: 1.92px; background: var(--ff-orange); }
     .screen { position: relative; background: #160e2d; }
     .video-preview { position: relative; display: grid; place-content: center; aspect-ratio: 16 / 9; background: #201333; color: white; text-decoration: none; }
     .video-preview > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .video-preview span { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: #2b1b4fee; border: 1px solid #ffffff88; border-radius: 30px; font-weight: bold; }
+    .video-preview span { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: #2b1b4fee; border: 1px solid #ffffff88; border-radius: 19.2px; font-weight: bold; }
     .video-preview span::before { content: ''; width: 22px; height: 22px; background: url('preview-play.svg') center / contain no-repeat; }
     video, #youtube-player { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; border: 0; background: #160e2d; }
     #youtube-player { min-height: 200px; }
     button {
-      cursor: pointer; font: inherit; font-weight: 700; border-radius: 8px;
+      cursor: pointer; font: inherit; font-weight: 700; border-radius: 5.12px;
       border: 1px solid transparent; min-height: 44px; padding: 9px 15px;
     }
     button:focus-visible, video:focus-visible { outline: 3px solid var(--ff-focus); outline-offset: 3px; }
@@ -169,9 +169,13 @@
             <input type="search" id="course-question" required maxlength="240">
             <button class="choose" type="submit">搜尋課程片段</button>
           </form>
-          <p class="privacy">搜尋已整理的片段筆記與影片章節。AI 問答尚未啟用。</p>
+          <p class="privacy">AI 根據本課程的逐字稿回答，並提供參考片段。</p>
           <p id="search-status" role="status"></p>
           <div id="search-results"></div>
+          <details id="qa-history" hidden>
+            <summary>最近的問答紀錄</summary>
+            <div id="qa-history-entries"></div>
+          </details>
         </div>
       </section>
       <section class="panel" aria-labelledby="line-title">
@@ -241,19 +245,94 @@
       url.searchParams.set('course', course.id);
       url.searchParams.set('episode', episode);
       url.searchParams.delete('at');
+      url.searchParams.delete('t');
       return url;
     }
     const searchForm = document.querySelector('#course-search');
     const searchBox = document.querySelector('#course-question');
-    if (entries.length) {
+    const questionUrl = '/api/v1/student/courses/' + encodeURIComponent(course.id) + '/questions';
+    async function loadQuestionHistory() {
+      const history = document.querySelector('#qa-history');
+      const entries = document.querySelector('#qa-history-entries');
+      try {
+        const response = await fetch(questionUrl);
+        if (!response.ok) throw new Error();
+        const { data } = await response.json();
+        entries.replaceChildren();
+        for (const item of data) {
+          const card = document.createElement('article');
+          card.className = 'result';
+          const question = document.createElement('h3');
+          question.textContent = item.question;
+          const answer = document.createElement('p');
+          answer.textContent = item.answer;
+          card.append(question, answer);
+          for (const citation of item.citations) {
+            const link = document.createElement('a');
+            const url = lessonUrl(citation.episode);
+            url.searchParams.set('t', citation.seconds);
+            link.href = url;
+            link.className = 'reference';
+            link.textContent = citation.title + '・' + Math.floor(citation.seconds / 60) + ':' + String(citation.seconds % 60).padStart(2, '0');
+            card.append(link, document.createElement('br'));
+          }
+          entries.append(card);
+        }
+        history.hidden = !data.length;
+      } catch {
+        history.hidden = false;
+        entries.textContent = '目前無法載入問答紀錄。';
+      }
+    }
+    if (window.focusFlowBackend) void loadQuestionHistory();
+    if (window.focusFlowBackend) {
+      searchForm.querySelector('button').textContent = '送出問題';
+      searchBox.placeholder = '輸入你想了解的課程內容';
+    } else if (entries.length) {
       searchBox.placeholder = '例如：' + entries[0].note.text;
     } else {
       searchBox.disabled = true;
       searchForm.querySelector('button').disabled = true;
       document.querySelector('#search-status').textContent = '本課程的片段筆記與影片章節整理中。';
     }
-    searchForm.addEventListener('submit', event => {
+    searchForm.addEventListener('submit', async event => {
       event.preventDefault();
+      if (window.focusFlowBackend) {
+        const question = searchBox.value.trim();
+        if (!question) return;
+        const button = searchForm.querySelector('button');
+        const message = document.querySelector('#search-status');
+        const results = document.querySelector('#search-results');
+        button.disabled = true;
+        message.textContent = '正在查詢課程資料…';
+        results.replaceChildren();
+        try {
+          const response = await fetch(questionUrl, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
+          });
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload.message || '無法取得回答。');
+          const card = document.createElement('article');
+          card.className = 'result';
+          const answer = document.createElement('p');
+          answer.textContent = payload.data.answer;
+          card.append(answer);
+          for (const citation of payload.data.citations) {
+            const link = document.createElement('a');
+            const url = lessonUrl(citation.episode);
+            url.searchParams.set('t', citation.seconds);
+            link.href = url;
+            link.className = 'reference';
+            link.textContent = citation.title + ' ' + Math.floor(citation.seconds / 60) + ':' + String(citation.seconds % 60).padStart(2, '0');
+            card.append(link, document.createElement('br'));
+          }
+          results.append(card);
+          message.textContent = '';
+          void loadQuestionHistory();
+        } catch (error) { message.textContent = error.message; }
+        finally { button.disabled = false; }
+        return;
+      }
       if (!entries.length) return;
       const input = searchBox.value.trim();
       const normalizedInput = input.normalize('NFKC').toLowerCase();
@@ -294,7 +373,15 @@
       }
     });
     const reference = entries.find(entry => entry.episode === number && entry.time === params.get('at'));
-    const startSeconds = reference ? reference.time.split(':').reduce((total, part) => total * 60 + Number(part), 0) : 0;
+    const requestedTime = params.get('t');
+    const transcriptStart = /^\d{1,8}$/.test(requestedTime || '') &&
+      (lesson.transcript || []).some(([start]) => Math.floor(start) === Number(requestedTime))
+      ? Number(requestedTime) : null;
+    const startSeconds = reference
+      ? reference.time.split(':').reduce((total, part) => total * 60 + Number(part), 0)
+      : transcriptStart ?? 0;
+    const startLabel = reference?.time ?? (transcriptStart === null ? null :
+      Math.floor(transcriptStart / 60) + ':' + String(transcriptStart % 60).padStart(2, '0'));
     function recordPlayback(ended = false) {
       void Promise.resolve(saveProgress(course, number, ended)).then(saved => {
         if (saved) refreshStudentMenu();
@@ -417,7 +504,7 @@
     let pendingClip = null;
     const youtubeScreen = document.querySelector('#youtube-screen');
     const watchOnline = document.querySelector('#watch-online');
-    if (lesson.youtubeId) watchOnline.href = 'https://www.youtube.com/watch?v=' + lesson.youtubeId + (reference ? '&t=' + startSeconds + 's' : '');
+    if (lesson.youtubeId) watchOnline.href = 'https://www.youtube.com/watch?v=' + lesson.youtubeId + (startLabel ? '&t=' + startSeconds + 's' : '');
     const videoPreview = document.querySelector('#video-preview');
     function showVideoPreview() {
       videoPreview.href = watchOnline.href;
@@ -451,8 +538,8 @@
     player.addEventListener('loadedmetadata', updateReadiness);
     player.addEventListener('durationchange', updateReadiness);
     player.addEventListener('loadedmetadata', () => {
-      if (reference && startSeconds < player.duration) {
-        pendingClip = { seconds: startSeconds, label: reference.time };
+      if (startLabel && startSeconds < player.duration) {
+        pendingClip = { seconds: startSeconds, label: startLabel };
         player.currentTime = startSeconds;
       }
     });
@@ -554,9 +641,9 @@
               target.getIframe().title = [provider, 'YouTube 課程影片'].filter(Boolean).join(' ');
               for (const clip of clips) clip.button.disabled = false;
               statusText.textContent = 'YouTube 影片已就緒，按播放鍵開始觀看。';
-              if (reference) {
+              if (startLabel) {
                 target.seekTo(startSeconds, true);
-                statusText.textContent = '參考片段從 ' + reference.time + ' 開始。按播放鍵即可觀看。';
+                statusText.textContent = '參考片段從 ' + startLabel + ' 開始。按播放鍵即可觀看。';
               }
             },
             onError: youtubeUnavailable

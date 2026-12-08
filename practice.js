@@ -146,7 +146,9 @@ function initPractice(course, lesson) {
   const options = document.querySelector('#practice-options');
   const feedback = document.querySelector('#practice-feedback');
   const action = document.querySelector('#practice-action');
-  action.disabled = !topics.length;
+  const published = lesson.practiceQuestions || [];
+  action.disabled = !published.length && !topics.length;
+  if (published.length) info.textContent = '本集共有 ' + published.length + ' 題，作答後會顯示解析。';
   if (action.disabled) info.textContent = '本集練習題整理中。';
   const interestKey = 'focusflow.practice.topics.' + course.id;
   let interests = {};
@@ -160,30 +162,30 @@ function initPractice(course, lesson) {
   function showQuestion() {
     const { topic, weight } = queue[index];
     const item = topic.make();
-    const answer = item.choices[0];
-    info.textContent = '第 ' + (index + 1) + '／' + queue.length + ' 題 · ' + (weight ? '依你的提問出題' : '本集重點');
+    const answer = item.choices[item.answerIndex ?? 0];
+    const choices = published.length ? item.choices : shuffled(item.choices);
+    const answerLetter = 'ABCD'[choices.indexOf(answer)];
+    info.textContent = '第 ' + (index + 1) + '／' + queue.length + ' 題 · ' + (published.length ? '本集練習' : weight ? '依你的提問出題' : '本集重點');
     prompt.hidden = false;
     prompt.textContent = item.prompt;
     options.replaceChildren();
     feedback.textContent = '';
     action.hidden = true;
     let graded = false;
-    for (const choice of shuffled(item.choices)) {
+    for (const [position, choice] of choices.entries()) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = choice;
+      button.textContent = `(${"ABCD"[position]}) ${choice}`;
       button.onclick = () => {
         if (graded) return;
         graded = true;
         const right = choice === answer;
         if (right) correct++;
-        for (const option of options.children) {
-          option.disabled = true;
-          if (option.textContent === answer) option.classList.add('correct');
-        }
+        for (const option of options.children) option.disabled = true;
+        options.children[choices.indexOf(answer)].classList.add('correct');
         if (!right) button.classList.add('wrong');
         savePracticeScore(round, correct, index + 1);
-        feedback.textContent = (right ? '答對了！' : '正確答案是「' + answer + '」。') + item.explanation;
+        feedback.textContent = `${right ? '答對了！' : '答錯了。'} 正確答案：(${answerLetter}) ${answer}。解析：${item.explanation}`;
         index++;
         if (index === queue.length) feedback.textContent += ' 本回答對 ' + correct + '／' + queue.length + ' 題。';
         action.textContent = index < queue.length ? '下一題' : '再練一回';
@@ -196,7 +198,8 @@ function initPractice(course, lesson) {
   action.onclick = () => {
     if (index >= queue.length) {
       readInterests();
-      queue = shuffled(topics).map(topic => ({ topic,
+      queue = published.length ? shuffled(published).map(item => ({ topic: { make: () => item } }))
+        : shuffled(topics).map(topic => ({ topic,
         weight: interests[topic.key] || 0
       })).sort((a, b) => b.weight - a.weight).slice(0, 2);
       round = Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-');

@@ -68,7 +68,7 @@
     container-type: size;
     overflow: hidden;
     background: var(--surface);
-    border-radius: clamp(20px, 5.4cqh, 44px);
+    border-radius: clamp(12.8px, 5.4cqh, 28.16px);
     box-shadow:
       0 40px 80px -20px rgba(36, 10, 80, .55),
       0 12px 24px -8px rgba(36, 10, 80, .3);
@@ -122,7 +122,7 @@
     height: max(38px, calc(7.4 * var(--u)));
     padding: 0 48px 0 20px;
     border: 1.5px solid transparent;
-    border-radius: 12px;
+    border-radius: 7.68px;
     background: #fff;
     font: inherit;
     font-size: max(14px, calc(1.9 * var(--u)));
@@ -150,7 +150,7 @@
     background: none;
     color: var(--muted);
     cursor: pointer;
-    border-radius: 6px;
+    border-radius: 3.84px;
   }
   .toggle-pw:enabled:hover { color: var(--violet-600); }
 
@@ -168,7 +168,7 @@
     width: 100%;
     height: max(40px, calc(7.4 * var(--u)));
     border: 0;
-    border-radius: 10px;
+    border-radius: 6.4px;
     font: inherit;
     font-size: max(14px, calc(2 * var(--u)));
     font-weight: 600;
@@ -199,7 +199,7 @@
     display: grid;
     place-items: center;
     border: 1.5px solid #ece4f7;
-    border-radius: 10px;
+    border-radius: 6.4px;
     background: transparent;
     cursor: pointer;
     transition: all .2s;
@@ -228,7 +228,7 @@
     color: var(--violet-600);
     cursor: pointer;
     padding: 2px 4px;
-    border-radius: 4px;
+    border-radius: 2.56px;
   }
   .switch button:hover { text-decoration: underline; }
 
@@ -239,7 +239,7 @@
     bottom: var(--pad);
     left: calc(50% + var(--pad) / 2);
     right: var(--pad);
-    border-radius: clamp(14px, 4cqh, 32px);
+    border-radius: clamp(8.96px, 4cqh, 20.48px);
     overflow: hidden;
     background: var(--violet-700);
     transition: transform .8s var(--ease);
@@ -340,7 +340,7 @@
     .nav { display: none; }
   }
   .btn-line { display: block; width: 100%; min-height: 44px; padding: 10px 14px;
-    border: 1px solid #147b50; border-radius: 12px; background: white; color: #116642;
+    border: 1px solid #147b50; border-radius: 7.68px; background: white; color: #116642;
     font: inherit; font-weight: 700; cursor: pointer; }
   .btn-line:hover:not(:disabled) { background: #e8f6ed; }
   .btn-line:disabled { opacity: .55; cursor: default; }
@@ -369,7 +369,7 @@
 
         <fieldset class="pending-fields" disabled hidden aria-label="帳號登入欄位">
           <div class="field">
-            <input type="email" name="email" placeholder="Email" autocomplete="email" aria-label="Email" maxlength="254" required>
+            <input type="email" name="email" name="email" required maxlength="254" placeholder="Email" autocomplete="email" aria-label="Email" maxlength="254" required>
           </div>
           <div class="field">
             <input type="password" name="password" placeholder="密碼" autocomplete="current-password" aria-label="密碼" maxlength="128" required>
@@ -401,23 +401,24 @@
 
     <!-- 註冊（右，原本被插圖蓋住） -->
     <section class="panel panel-register" id="panelRegister" inert>
-      <form class="form">
+      <form class="form" id="registerForm">
         <h1>建立帳號</h1>
-        <p class="tagline">帳號註冊準備中。</p>
+        <p class="tagline">建立學生帳號，開始學習。</p>
+        <p id="registerStatus" role="alert" hidden></p>
 
-        <fieldset class="pending-fields" disabled aria-label="帳號註冊欄位">
+        <fieldset class="pending-fields" aria-label="帳號註冊欄位">
           <div class="field">
-            <input type="text" placeholder="暱稱" autocomplete="nickname" aria-label="暱稱">
+            <input type="text" name="name" required maxlength="60" placeholder="暱稱" autocomplete="nickname" aria-label="暱稱">
           </div>
           <div class="field">
-            <input type="email" placeholder="Email" autocomplete="email" aria-label="Email">
+            <input type="email" name="email" required maxlength="254" placeholder="Email" autocomplete="email" aria-label="Email">
           </div>
           <div class="field">
-            <input type="password" placeholder="密碼" autocomplete="new-password" aria-label="密碼">
+            <input type="password" name="password" required minlength="8" maxlength="256" placeholder="密碼（至少 8 字）" autocomplete="new-password" aria-label="密碼">
             <button type="button" class="toggle-pw" aria-label="顯示密碼"></button>
           </div>
           <div class="field">
-            <input type="password" placeholder="確認密碼" autocomplete="new-password" aria-label="確認密碼">
+            <input type="password" name="confirmation" required minlength="8" maxlength="256" placeholder="確認密碼" autocomplete="new-password" aria-label="確認密碼">
             <button type="button" class="toggle-pw" aria-label="顯示密碼"></button>
           </div>
           <button type="submit" class="btn-primary">註冊</button>
@@ -503,13 +504,35 @@
       if (user.role === 'student') {
         try { sessionStorage.setItem('focusflow.studentWelcome', String(Date.now())); } catch {}
       }
-      window.location.assign(user.role === 'teacher' ? '../Teacher/index.html' : '../index.html');
+      window.location.assign(user.role === 'admin' ? '/Admin/index.html' : user.role === 'teacher' ? '../Teacher/index.html' : '../index.html');
     } catch (error) {
       loginStatus.textContent = error.message;
       loginStatus.hidden = false;
     } finally {
       loginSubmit.disabled = false;
     }
+  });
+
+  document.getElementById('registerForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = document.getElementById('registerStatus');
+    const button = form.querySelector('[type=submit]');
+    status.hidden = false;
+    if (!window.focusFlowBackend) { status.textContent = '請使用 FocusFlow 服務註冊。'; return; }
+    if (form.elements.password.value !== form.elements.confirmation.value) { status.textContent = '兩次輸入的密碼不一致。'; return; }
+    button.disabled = true;
+    status.textContent = '註冊中…';
+    try {
+      const response = await fetch('/api/v1/auth/register', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: form.elements.name.value, email: form.elements.email.value, password: form.elements.password.value }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || '註冊失敗，請稍後再試。');
+      try { sessionStorage.setItem('focusflow.studentWelcome', String(Date.now())); } catch {}
+      window.location.assign('../index.html');
+    } catch (error) { status.textContent = error.message; button.disabled = false; }
   });
 
   // 登入 <-> 註冊：插圖滑動、面板淡入淡出

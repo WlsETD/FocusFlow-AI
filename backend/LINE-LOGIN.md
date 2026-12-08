@@ -11,7 +11,17 @@
 
 本機 HTTP 入口繼續支援 FocusFlow 帳密登入。LINE Login 在缺少 Channel 設定或目前網址未使用 HTTPS 時會停用。伺服器以一次性 state、PKCE 和 nonce 驗證授權，並由 LINE 驗證 ID token。LINE 帳號識別與 FocusFlow 帳號綁定，課程權限仍由既有修課紀錄決定。
 
-LINE 登入處理帳號身分。LINE 提問機器人要另外接 Messaging API、事件回呼、課程問答與回覆流程。
+## 啟用 LINE 官方帳號 Bot
+
+1. 在同一個 LINE Provider 底下連接 LINE Login Channel 與官方帳號的 Messaging API Channel，讓兩個 Channel 使用相同的使用者識別碼。
+2. 在伺服器的 `.env` 設定 Messaging API 的 `LINE_BOT_CHANNEL_SECRET` 和 `LINE_BOT_CHANNEL_ACCESS_TOKEN`。保留既有的 LINE Login 設定。
+3. 執行 `npm run db:migrate`、重啟服務。在 Messaging API 設定將 webhook 指向 FocusFlow 公開 HTTPS 網址的 `/api/v1/line/webhook`，執行 Verify 並啟用 webhook。
+4. 在 FocusFlow 網站用 LINE 登入並綁定學生帳號。加入官方帳號好友後傳送「課程」，應收到有修課資格的已發布課程與學習連結。
+
+此階段支援一對一聊天室、原始請求驗簽、事件去重及課程清單。事件先寫入資料庫再送出回覆，每個事件只嘗試回覆一次。學生可以輸入教材關鍵字，Bot 會從有修課資格的已發布課程搜尋逐字稿，附上可開啟指定時間點的連結。背景重送與生成式問答尚未啟用。
+
+- [Messaging API webhook 驗簽](https://developers.line.biz/en/docs/messaging-api/verify-webhook-signature/)
+- [LINE 使用者識別碼與 Provider](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)
 
 ## 參考
 

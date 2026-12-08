@@ -25,7 +25,15 @@ test('teacher publication and enrollment gate student lessons and share progress
   const origin = 'http://focusflow.test';
   const directory = await mkdtemp(join(tmpdir(), 'focusflow-media-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  const server = createApp({ db, origin, mediaDirectory: pathToFileURL(directory + sep) });
+  const questions = Array.from({ length: 5 }, (_, index) => ({
+    prompt: 'Practice ' + index, choices: ['A', 'B', 'Correct', 'D'], explanation: 'Explanation', answerIndex: 2,
+  }));
+  const aiClient = { responses: { async create({ input }) {
+    assert.equal(JSON.parse(input).transcript, 'Test transcript');
+    assert.equal(JSON.parse(input).outputFormat, 'JSON');
+    return { output_text: JSON.stringify({ questions }) };
+  } } };
+  const server = createApp({ db, origin, mediaDirectory: pathToFileURL(directory + sep), aiClient });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(async () => {
@@ -86,6 +94,22 @@ test('teacher publication and enrollment gate student lessons and share progress
     method: 'PATCH', cookie: teacher, body: publish, requestOrigin: 'https://other.test',
   })).status, 403);
   await data(request(path, { method: 'PATCH', cookie: teacher, body: publish }));
+  const lessonId = teacherVideos[0].id;
+  const practice = '/api/v1/studio/lessons/' + lessonId + '/practice';
+  await db.query('UPDATE lessons SET segments = $2::jsonb WHERE id = $1',
+    [lessonId, JSON.stringify([[0, 10, 'Test transcript']])]);
+  assert.equal((await request(practice, { cookie: other })).status, 404);
+  assert.equal((await request(practice, { cookie: student })).status, 403);
+  assert.deepEqual(await data(request(practice + '/generate', {
+    method: 'POST', cookie: teacher, body: {},
+  })), questions);
+  assert.deepEqual(await data(request(practice, { cookie: teacher })), []);
+  assert.equal((await request(practice, { method: 'POST', cookie: teacher, body: { questions: [] } })).status, 400);
+  const revised = questions.map(item => ({ ...item, explanation: 'Reviewed explanation' }));
+  await data(request(practice, { method: 'POST', cookie: teacher, body: { questions: revised } }));
+  assert.deepEqual(await data(request(practice, { cookie: teacher })), revised);
+  const practiceCatalog = await data(request(visible, { cookie: student }));
+  assert.deepEqual(practiceCatalog.find(item => item.id === course.slug).episodes[0].practiceQuestions, revised);
   const reels = '/api/v1/student/reels';
   const drafts = '/api/v1/studio/scripts';
   const draft = await data(request(drafts, {

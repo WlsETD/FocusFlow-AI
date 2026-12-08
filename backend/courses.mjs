@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomInt } from 'node:crypto';
 
 export const tutorialVideo = '/outputs/Python入門－用變數計算飲料總價.mp4';
 export const tutorialThumbnail = '/outputs/python-drinks-thumbnail.jpg';
@@ -15,9 +15,9 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const statuses = new Set(['draft', 'published', 'archived']);
 const allowed = `c.deleted_at IS NULL AND (
   ($2 = 'teacher' AND c.owner_id = $1)
-  OR ($2 = 'student' AND c.status = 'published' AND EXISTS (
+  OR ($2 = 'student' AND c.status = 'published' AND (c.access_mode = 'open' OR EXISTS (
     SELECT 1 FROM enrollments e WHERE e.course_id = c.id AND e.student_id = $1 AND e.status = 'active'
-  ))
+  )))
 )`;
 
 const error = (status, code, message) => ({ status, code, message });
@@ -28,7 +28,7 @@ function courseSummary(row) {
   return {
     id: row.id, slug: row.slug, name: row.title, desc: row.description, status: row.status,
     created: new Date(row.created_at).toISOString().slice(0, 10),
-    lessonCount: Number(row.lesson_count ?? 0), hiddenFromCatalog: row.hidden_from_catalog,
+    lessonCount: Number(row.lesson_count ?? 0), hiddenFromCatalog: row.hidden_from_catalog, thumbnail: row.thumbnail, accessMode: row.access_mode, inviteCode: row.invite_code,
   };
 }
 
@@ -49,7 +49,7 @@ export async function canWatchFile(db, user, source) {
 
 export async function studentCatalog(db, user, slug = null) {
   const { rows } = await db.query(`
-    SELECT c.id, c.slug, c.title, c.description, c.category, c.provider, c.hidden_from_catalog,
+    SELECT c.id, c.slug, c.title, c.description, c.category, c.provider, c.hidden_from_catalog, c.thumbnail,
       l.id AS lesson_id, l.payload, l.segments, l.estimated, p.last_played_at, p.completed_at, f.course_id IS NOT NULL AS saved
     FROM courses c LEFT JOIN lessons l ON l.course_id = c.id AND l.deleted_at IS NULL
     LEFT JOIN lesson_progress p ON p.lesson_id = l.id AND p.student_id = $1
@@ -61,7 +61,7 @@ export async function studentCatalog(db, user, slug = null) {
   for (const row of rows) {
     if (!catalog.has(row.id)) {
       catalog.set(row.id, { id: row.slug, title: row.title, description: row.description,
-        category: row.category, provider: row.provider, hiddenFromCatalog: row.hidden_from_catalog,
+        category: row.category, provider: row.provider, hiddenFromCatalog: row.hidden_from_catalog, thumbnail: row.thumbnail,
         episodes: [], progress: null, saved: row.saved });
     }
     if (row.lesson_id) {
@@ -102,19 +102,39 @@ async function saveCourse(db, user, body, course = null) {
   if (!title || title.length > 60 || description.length > 200 || !statuses.has(body?.status)) {
     return error(400, 'INVALID_COURSE', '請檢查課程名稱、說明和狀態。');
   }
+  const thumbnail = body.thumbnail === undefined ? course?.thumbnail || null : body.thumbnail;
+  if (thumbnail !== null && (typeof thumbnail !== 'string' || thumbnail.length > 700000 ||
+      !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(thumbnail))) {
+    return error(400, 'INVALID_THUMBNAIL', '請上傳 500 KB 以下的 JPG、PNG 或 WebP 圖片。');
+  }
+  const accessMode = body.accessMode ?? course?.access_mode ?? 'assigned';
+  if (!['open', 'assigned', 'invite'].includes(accessMode)) return error(400, 'INVALID_COURSE', '請選擇課程開放方式。');
   const id = course?.id || randomUUID();
-  const values = [id, user.id, title, description, body.status];
+  const values = [id, user.id, title, description, body.status, thumbnail, accessMode];
   const { rows } = course
     ? await db.query(`
-        UPDATE courses SET title = $3, description = $4, status = $5
+        UPDATE courses SET title = $3, description = $4, status = $5, thumbnail = $6, access_mode = $7
         WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL
         RETURNING *, (SELECT count(*) FROM lessons WHERE deleted_at IS NULL AND course_id = courses.id) AS lesson_count
       `, values)
     : await db.query(`
-        INSERT INTO courses(id, owner_id, slug, title, description, status, provider)
-        VALUES ($1, $2, $1::uuid::text, $3, $4, $5, $6) RETURNING *
+        INSERT INTO courses(id, owner_id, slug, title, description, status, thumbnail, access_mode, provider)
+        VALUES ($1, $2, $1::uuid::text, $3, $4, $5, $6, $7, $8) RETURNING *
       `, [...values, user.display_name]);
   if (!rows[0]) return missing();
+  if (accessMode === 'invite' && !rows[0].invite_code) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const code = String(randomInt(1000000)).padStart(6, '0');
+      try {
+        const result = await db.query('UPDATE courses SET invite_code=$2 WHERE id=$1 AND invite_code IS NULL RETURNING invite_code', [id, code]);
+        rows[0].invite_code = result.rows[0]?.invite_code || (await db.query('SELECT invite_code FROM courses WHERE id=$1', [id])).rows[0]?.invite_code;
+        break;
+      } catch (error) {
+        if (error.code !== '23505') throw error;
+      }
+    }
+    if (!rows[0].invite_code) return error(503, 'INVITE_UNAVAILABLE', '無法產生邀請碼，請重新儲存課程。');
+  }
   return ok(courseSummary(rows[0]), course ? 200 : 201);
 }
 
@@ -127,6 +147,7 @@ async function teacherLessons(db, courseId) {
     id: row.id, title: row.payload.title, own: courseId, on: [courseId],
     yt: row.payload.youtubeId ? 'ok' : 'off', status: 'completed',
     dur: '—', segments: row.segment_count, cited: 0,
+    practiceCount: Array.isArray(row.payload.practiceQuestions) ? row.payload.practiceQuestions.length : 0,
     thumbnailUrl: lessonThumbnail(row.payload),
     at: new Date(row.created_at).toISOString().slice(0, 10),
   }));
@@ -231,6 +252,28 @@ async function importRoster(db, user, courseId, body) {
 }
 
 export async function courseApi(db, user, method, path, body, url) {
+  if (path === '/api/v1/student/join-course' && method === 'POST') {
+    if (user.role !== 'student') return error(403, 'FORBIDDEN', '此功能僅供學生使用。');
+    const code = typeof body?.code === 'string' ? body.code.trim() : '';
+    if (!/^\d{6}$/.test(code)) return error(400, 'INVALID_CODE', '請輸入六位數邀請碼。');
+    const result = await db.query(`
+      WITH target AS (
+        SELECT id, title, slug FROM courses WHERE invite_code=$1 AND access_mode='invite'
+          AND status='published' AND deleted_at IS NULL
+      ), changed AS (
+        INSERT INTO enrollments(id,course_id,student_id,status)
+        SELECT $2,id,$3,'active' FROM target
+        ON CONFLICT(course_id,student_id) DO UPDATE SET status='active', updated_at=now()
+          WHERE enrollments.status <> 'active'
+        RETURNING id
+      ), audit AS (
+        INSERT INTO enrollment_events(enrollment_id,actor_id,status)
+        SELECT id,$3,'active' FROM changed
+      )
+      SELECT title,slug FROM target
+    `, [code, randomUUID(), user.id]);
+    return result.rows[0] ? ok(result.rows[0]) : error(404, 'INVALID_CODE', '邀請碼無效或課程尚未開放。');
+  }
   const saved = /^\/api\/v1\/student\/saved-courses\/([a-z0-9-]+)$/.exec(path);
   if (saved && ['PUT', 'DELETE'].includes(method)) {
     if (user.role !== 'student') return error(403, 'FORBIDDEN', '此功能僅供學生使用。');

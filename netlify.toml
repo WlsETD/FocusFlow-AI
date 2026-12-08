@@ -1,5 +1,6 @@
 [build]
-  command = "npm run db:migrate"
+  command = "npm run db:migrate && mkdir -p .netlify-publish && cp -R Homepage .netlify-publish/"
+  publish = ".netlify-publish"
 
 [server]
   includedFiles = [

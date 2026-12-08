@@ -416,7 +416,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#ec
       <div>
         <p class="kicker" id="kicker">DASHBOARD</p>
         <h1 id="title">教師總覽</h1>
-        <p id="teacherPreviewMode" class="preview-mode" hidden>本機展示資料不會同步。<a href="http://127.0.0.1:8732/login-page/index.html">前往資料庫登入</a></p>
+        <p id="teacherPreviewMode" class="preview-mode" hidden>本機展示資料不會同步。<a href="/login-page/index.html">前往資料庫登入</a></p>
       </div>
       <div class="top-actions">
         <button class="icon-btn" id="bell" type="button" aria-label="通知" data-api="notif.list">
@@ -1851,7 +1851,7 @@ $('#userCard').onclick = openProfile;
 if (liveTeacher) $('#reportBtn').setAttribute('data-report-open', '');
 else $('#reportBtn').onclick = openReport;
 $('#logout').onclick = () => {
-  if (!window.focusFlowBackend) return location.assign(CONFIG.LOGIN_URL);
+  if (!window.focusFlowBackend) return location.assign('/Homepage/index.html');
   return run($('#logout'), () => window.focusFlowAuth.signOut());
 };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') openDrawer(false); });

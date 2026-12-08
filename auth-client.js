@@ -29,6 +29,6 @@ window.focusFlowAuth = {
 
   async signOut() {
     await this.request('logout', { method: 'POST' });
-    window.location.assign('/login-page/index.html');
+    window.location.assign('/Homepage/index.html');
   },
 };

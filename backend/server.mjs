@@ -450,14 +450,14 @@ export function createApp({ db, origin, lineSettings = readLineSettings(origin),
   });
 }
 
-async function main() {
+export async function main({ publicOrigin = process.env.PUBLIC_ORIGIN } = {}) {
   const port = Number(process.env.PORT || 8732);
   const host = process.env.HOST || '127.0.0.1';
-  const origin = new URL(process.env.PUBLIC_ORIGIN || `http://${host}:${port}`).origin;
+  const origin = new URL(publicOrigin || `http://${host}:${port}`).origin;
   if (process.env.NODE_ENV === 'production' && !origin.startsWith('https://')) {
     throw new Error('Production PUBLIC_ORIGIN must use HTTPS');
   }
-  const db = createPool();
+  const db = createPool(process.env.DATABASE_URL || process.env.NETLIFY_DB_URL);
   try {
     await db.query('SELECT id FROM users LIMIT 0');
     await db.query('SELECT token_hash FROM sessions LIMIT 0');

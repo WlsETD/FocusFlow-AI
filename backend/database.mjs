@@ -74,9 +74,12 @@ export async function seed(client, env = process.env) {
 }
 
 async function run() {
-  const operation = { migrate, seed }[process.argv[2]];
+  const command = process.argv[2];
+  const operation = { migrate, seed }[command];
   if (!operation) throw new Error('Expected migrate or seed');
-  const pool = createPool();
+  const connectionString = process.env.DATABASE_URL ||
+    (command === 'migrate' ? process.env.NETLIFY_DB_URL : undefined);
+  const pool = createPool(connectionString);
   try {
     const client = await pool.connect();
     try {

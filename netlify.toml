@@ -1,3 +1,13 @@
+[build]
+  command = "npm run db:migrate"
+
+[server]
+  included_files = [
+    "*.html", "*.js", "*.css", "*.svg",
+    "Homepage/**", "Teacher/index.html", "Admin/index.html",
+    "login-page/**", "outputs/*.mp4", "outputs/*.jpg",
+  ]
+
 [[redirects]]
   from = "/"
   to = "/Homepage/index.html"

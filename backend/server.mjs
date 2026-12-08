@@ -127,7 +127,7 @@ async function currentUser(db, req) {
   return rows[0] || null;
 }
 
-export function createApp({ db, origin, lineSettings = readLineSettings(origin), lineFetcher = fetch, mediaDirectory = mediaRoot, botSettings = readBotSettings(origin), botFetcher = fetch, aiClient = openAIClient() }) {
+export function createApp({ db, origin, assetRoot = root, lineSettings = readLineSettings(origin), lineFetcher = fetch, mediaDirectory = mediaRoot, botSettings = readBotSettings(origin), botFetcher = fetch, aiClient = openAIClient() }) {
   const secure = new URL(origin).protocol === 'https:';
   const lineLogin = createLineLogin({ db, settings: lineSettings, secure, fetcher: lineFetcher });
   const limits = new Map();
@@ -388,7 +388,8 @@ export function createApp({ db, origin, lineSettings = readLineSettings(origin),
     }
     const aliases = { '/': '/Homepage/index.html', '/Homepage': '/Homepage/index.html',
       '/Homepage/': '/Homepage/index.html', '/Teacher': '/Teacher/index.html',
-      '/Teacher/': '/Teacher/index.html', '/login-page/': '/login-page/index.html' };
+      '/Teacher/': '/Teacher/index.html', '/login-page': '/login-page/index.html',
+      '/login-page/': '/login-page/index.html' };
     const pathname = aliases[requestedPath] || requestedPath;
     if (!assets.has(pathname)) return failure(res, 404, 'NOT_FOUND', '找不到頁面。');
 
@@ -420,7 +421,7 @@ export function createApp({ db, origin, lineSettings = readLineSettings(origin),
         return failure(res, 404, 'VIDEO_NOT_FOUND', '找不到這部影片或沒有存取權限。');
       }
     }
-    const file = new URL('.' + pathname, root);
+    const file = new URL('.' + pathname, assetRoot);
     if (pathname === tutorialVideo) return sendVideo(req, res, file);
     const content = await readFile(file);
     res.writeHead(200, { 'Content-Type': mediaTypes[extname(pathname)], 'Content-Length': content.length });
@@ -450,7 +451,7 @@ export function createApp({ db, origin, lineSettings = readLineSettings(origin),
   });
 }
 
-export async function main({ publicOrigin = process.env.PUBLIC_ORIGIN } = {}) {
+export async function main({ publicOrigin = process.env.PUBLIC_ORIGIN, assetRoot = root } = {}) {
   const port = Number(process.env.PORT || 8732);
   const host = process.env.HOST || '127.0.0.1';
   const origin = new URL(publicOrigin || `http://${host}:${port}`).origin;
@@ -475,7 +476,7 @@ export async function main({ publicOrigin = process.env.PUBLIC_ORIGIN } = {}) {
     await db.end();
     throw new Error('Cannot open the database. Verify DATABASE_URL and run npm run db:migrate.', { cause: error });
   }
-  const server = createApp({ db, origin });
+  const server = createApp({ db, origin, assetRoot });
   server.on('error', error => {
     console.error(error.message);
     process.exitCode = 1;

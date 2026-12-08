@@ -10,7 +10,7 @@ async function readLegacy(file, expression) {
   });
 }
 
-async function importLegacy(client) {
+async function importLegacy(client, { restoreTeacherCatalog = false } = {}) {
   const catalog = await readLegacy('courses.js', 'courses');
   const [transcripts, estimated] = await readLegacy(
     'transcripts.js', '[lessonTranscripts, [...estimatedTranscriptIds]]',
@@ -23,20 +23,29 @@ async function importLegacy(client) {
   `);
   const owner = rows.find(row => row.role === 'teacher')?.id;
   const student = rows.find(row => row.role === 'student')?.id;
-  if (!owner || !student) throw new Error('Run npm run db:seed before importing the demo catalog.');
+  if (!owner) throw new Error('An active teacher@test.com account is required.');
+  if (!restoreTeacherCatalog && !student) throw new Error('Run npm run db:seed before importing the demo catalog.');
 
   await client.query('BEGIN');
   try {
     await client.query('SELECT pg_advisory_xact_lock(733148291)');
+    const restoreVersion = 'teacher-catalog-restore-2026-12-09';
+    if (restoreTeacherCatalog) {
+      const previous = await client.query('SELECT 1 FROM schema_migrations WHERE version = $1', [restoreVersion]);
+      if (previous.rowCount) {
+        await client.query('COMMIT');
+        return;
+      }
+    }
     let imported = 0;
     let lessons = 0;
     for (const course of catalog) {
       const id = randomUUID();
       const created = await client.query(`
         INSERT INTO courses(id, owner_id, slug, title, description, category, provider, hidden_from_catalog, status)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,'published') ON CONFLICT(slug) DO NOTHING RETURNING id
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(slug) DO NOTHING RETURNING id
       `, [id, owner, course.id, course.title, course.description, course.category,
-        course.provider || '', Boolean(course.hiddenFromCatalog)]);
+        course.provider || '', Boolean(course.hiddenFromCatalog), restoreTeacherCatalog ? 'draft' : 'published']);
       // Seed only a new course so a rerun preserves teacher edits and revoked memberships.
       if (!created.rowCount) continue;
       const entries = course.episodes?.length ? course.episodes : course.video ? [course] : [];
@@ -50,18 +59,23 @@ async function importLegacy(client) {
         `, [randomUUID(), id, index + 1, payload, JSON.stringify(transcripts[key] || []), estimated.includes(key)]);
         lessons++;
       }
-      await client.query(`
-        WITH enrollment AS (
-          INSERT INTO enrollments(id, course_id, student_id, status)
-          VALUES($1,$2,$3,'active') RETURNING id
-        )
-        INSERT INTO enrollment_events(enrollment_id, actor_id, status)
-        SELECT id, $4, 'active' FROM enrollment
-      `, [randomUUID(), id, student, owner]);
+      if (!restoreTeacherCatalog) {
+        await client.query(`
+          WITH enrollment AS (
+            INSERT INTO enrollments(id, course_id, student_id, status)
+            VALUES($1,$2,$3,'active') RETURNING id
+          )
+          INSERT INTO enrollment_events(enrollment_id, actor_id, status)
+          SELECT id, $4, 'active' FROM enrollment
+        `, [randomUUID(), id, student, owner]);
+      }
       imported++;
     }
+    if (restoreTeacherCatalog) {
+      await client.query('INSERT INTO schema_migrations(version) VALUES($1)', [restoreVersion]);
+    }
     await client.query('COMMIT');
-    console.log('Imported demo courses:', imported, 'lessons:', lessons);
+    console.log('Imported courses:', imported, 'lessons:', lessons);
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -69,14 +83,19 @@ async function importLegacy(client) {
 }
 
 async function main() {
-  const target = new URL(process.env.DATABASE_URL || '');
-  if (process.env.NODE_ENV === 'production' || !['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname)) {
-    throw new Error('The demo catalog importer is for local development only.');
+  const restoreTeacherCatalog = process.argv[2] === '--restore-teacher-catalog';
+  if (restoreTeacherCatalog) {
+    if (process.env.CONTEXT !== 'production') throw new Error('Teacher catalog restore requires a production build.');
+  } else {
+    const target = new URL(process.env.DATABASE_URL || '');
+    if (process.env.NODE_ENV === 'production' || !['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname)) {
+      throw new Error('The demo catalog importer is for local development only.');
+    }
   }
-  const pool = createPool();
+  const pool = createPool(process.env.DATABASE_URL || (restoreTeacherCatalog ? process.env.NETLIFY_DB_URL : undefined));
   try {
     const client = await pool.connect();
-    try { await importLegacy(client); } finally { client.release(); }
+    try { await importLegacy(client, { restoreTeacherCatalog }); } finally { client.release(); }
   } finally {
     await pool.end();
   }

@@ -2,6 +2,9 @@
   command = "npm run db:migrate && mkdir -p .netlify-publish && cp -R Homepage .netlify-publish/"
   publish = ".netlify-publish"
 
+[context.production]
+  command = "npm run db:migrate && npm run db:import-catalog -- --restore-teacher-catalog && mkdir -p .netlify-publish && cp -R Homepage .netlify-publish/"
+
 [server]
   includedFiles = [
     "*.html", "*.js", "*.css", "*.svg",

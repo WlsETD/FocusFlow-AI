@@ -1,23 +1,25 @@
 import { createServer } from 'node:http';
+import nodemailer from 'nodemailer';
 import { randomUUID } from 'node:crypto';
 import { open, readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createPool } from './database.mjs';
-import { handleLineWebhook, readBotSettings, webhookPath } from './line-bot.mjs';
+import { handleLineWebhook, lineQuestionReply, readBotSettings, webhookPath } from './line-bot.mjs';
 import { practiceApi, practicePath } from './practice-api.mjs';
 import { answerCourseQuestion, openAIClient } from './openai-qa.mjs';
-import { createLineLogin, lineAuthPath, readLineSettings } from './line-login.mjs';
+import { createLineLogin, lineAuthPath, lineQuestionsPage, readLineSettings } from './line-login.mjs';
 import { accessibleCourse, canWatchFile, courseApi, studentCatalog, tutorialVideo, tutorialThumbnail } from './courses.mjs';
 import { mediaRoot, studioApi, uploadLesson } from './teacher-studio.mjs';
 import { hashPassword, sessionToken, tokenHash, verifyPassword } from './credentials.mjs';
 
 const root = new URL('../', import.meta.url);
+const protectedAccounts = ['teacher@test.com', 'student@test.com', 'admin@test.com'];
 const sessionAge = 8 * 60 * 60;
 const cookieName = 'focusflow_session';
 const tutorialVideoPath = encodeURI(tutorialVideo);
 const assets = new Set([
-  '/Admin/index.html', '/Homepage/index.html', '/index.html', '/learn.html', '/Teacher/index.html', '/login-page/index.html',
+  lineQuestionsPage, '/Admin/index.html', '/Homepage/index.html', '/index.html', '/learn.html', '/Teacher/index.html', '/login-page/index.html',
   '/courses.js', '/transcripts.js', '/progress.js', '/practice.js',
   '/issue-report.js', '/issue-report.css', '/site-font.css', '/student-menu.js', '/student-menu.css',
   '/auth-client.js', '/studio.js', '/preview-play.svg', '/login-page/bg.webp', '/login-page/bg-sunset.webp',
@@ -34,6 +36,7 @@ const mediaTypes = {
   '.jpg': 'image/jpeg',
 };
 const pageRoles = new Map([
+  [lineQuestionsPage, 'student'],
   ['/Admin/index.html', 'admin'], ['/index.html', 'student'], ['/learn.html', 'student'], ['/Teacher/index.html', 'teacher'],
   [tutorialVideo, 'student'], [tutorialThumbnail, 'teacher'],
 ]);
@@ -127,14 +130,43 @@ async function currentUser(db, req) {
   return rows[0] || null;
 }
 
-export function createApp({ db, origin, assetRoot = root, lineSettings = readLineSettings(origin), lineFetcher = fetch, mediaDirectory = mediaRoot, botSettings = readBotSettings(origin), botFetcher = fetch, aiClient = openAIClient() }) {
+export function createApp({ db, origin, assetRoot = root, lineSettings = readLineSettings(origin), lineFetcher = fetch, mediaDirectory = mediaRoot, botSettings = readBotSettings(origin), botFetcher = fetch, aiClient = openAIClient(), sendAuthMail = null }) {
+  const smtpConfigured = process.env.SMTP_USER && process.env.SMTP_PASSWORD;
+  const transport = smtpConfigured ? nodemailer.createTransport({
+    host: 'smtp.gmail.com', port: 465, secure: true,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD.replace(/\s/g, '') },
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
+  }) : null;
+  const smtpMailer = transport ? async ({ email, subject, link }) => {
+    await transport.sendMail({ from: process.env.SMTP_USER, to: email, subject, text: subject + '\n\n' + link });
+  } : null;
+  const mailer = sendAuthMail || smtpMailer || (process.env.RESEND_API_KEY && process.env.AUTH_MAIL_FROM
+    ? async ({ email, subject, link }) => {
+      const result = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: process.env.AUTH_MAIL_FROM, to: [email], subject, text: subject + '\n\n' + link }),
+      });
+      if (!result.ok) throw new Error('Mail delivery failed');
+    } : null);
+  async function sendLink(user, purpose) {
+    const token = sessionToken();
+    await db.query("INSERT INTO auth_tokens(token_hash,user_id,purpose,expires_at) VALUES($1,$2,$3,now()+interval '30 minutes')",
+      [tokenHash(token), user.id, purpose]);
+    const link = origin + '/login-page/index.html#' + purpose + '=' + token;
+    try { await mailer({ email: user.email, subject: purpose === 'verify' ? '驗證 FocusFlow 信箱' : '重設 FocusFlow 密碼', link }); }
+    catch (error) {
+      await db.query('DELETE FROM auth_tokens WHERE token_hash=$1', [tokenHash(token)]);
+      throw error;
+    }
+  }
   const secure = new URL(origin).protocol === 'https:';
   const lineLogin = createLineLogin({ db, settings: lineSettings, secure, fetcher: lineFetcher });
   const limits = new Map();
   let nextSweep = 0;
   let activeChecks = 0;
 
-  function admitLogin(ip) {
+  function admitLogin(ip, maximum = 10) {
     const now = Date.now();
     if (now >= nextSweep) {
       for (const [address, entry] of limits) {
@@ -144,7 +176,7 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
     }
     const previous = limits.get(ip);
     if (previous?.expires > now) {
-      if (previous.count >= 10) return false;
+      if (previous.count >= maximum) return false;
       previous.count++;
       return true;
     }
@@ -167,8 +199,8 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
   }
 
   async function login(req, res) {
-    if (!admitLogin(req.socket.remoteAddress) || activeChecks >= 4) {
-      return failure(res, 429, 'TOO_MANY_ATTEMPTS', '登入嘗試過多，請稍後再試。');
+    if (!admitLogin('login:' + req.socket.remoteAddress, 5)) {
+      return failure(res, 429, 'TOO_MANY_ATTEMPTS', '每分鐘最多嘗試登入 5 次，請等待 1 分鐘後再試。');
     }
     const input = await readLogin(req);
     if (!input) return failure(res, 400, 'INVALID_LOGIN', '請輸入有效的 Email 與密碼。');
@@ -182,6 +214,7 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
       const user = rows[0];
       const valid = await verifyPassword(input.password, user?.password_hash);
       if (!user || !valid) return failure(res, 401, 'INVALID_CREDENTIALS', 'Email 或密碼不正確。');
+      if (!user.email_verified) return failure(res, 403, 'EMAIL_UNVERIFIED', '請先驗證信箱。可透過忘記密碼重新寄送驗證信。');
 
       if (input.linkLine) {
         const link = await lineLogin.link(req, user);
@@ -202,6 +235,36 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
     if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin !== origin) {
       return failure(res, 403, 'INVALID_ORIGIN', '請從 FocusFlow 網頁送出這個請求。');
     }
+    if (pathname === lineAuthPath + '/connect' || pathname === '/api/v1/student/line-question') {
+      const user = await currentUser(db, req);
+      if (!user) return failure(res, 401, 'UNAUTHENTICATED', '請先登入。');
+      if (user.role !== 'student') return failure(res, 403, 'FORBIDDEN', '請使用學生帳號。');
+
+      const connected = lineSettings && await db.query(
+        'SELECT 1 FROM line_identities WHERE channel_id=$1 AND user_id=$2', [lineSettings.channelId, user.id],
+      );
+      const linked = Boolean(connected?.rows.length);
+      if (pathname.endsWith('/connect') && req.method === 'GET') {
+        return respond(res, 200, { data: { enabled: lineLogin.enabled, linked } });
+      }
+      if (req.method !== 'POST') return failure(res, 405, 'METHOD_NOT_ALLOWED', '不支援這項操作。');
+      if (!admitLogin('student-line:' + user.id)) {
+        return failure(res, 429, 'TOO_MANY_ATTEMPTS', '操作過於頻繁，請稍後再試。');
+      }
+      if (pathname.endsWith('/connect')) {
+        if (!lineLogin.enabled || linked) {
+          res.writeHead(303, { Location: lineQuestionsPage + '?line=' + (linked ? 'linked' : 'unavailable') });
+          return res.end();
+        }
+        return lineLogin.start(req, res, user);
+      }
+      if (!linked) return failure(res, 403, 'LINE_NOT_LINKED', '請先連結 LINE。');
+      const body = await readJson(req, 4096);
+      const question = typeof body?.question === 'string' ? body.question.trim() : '';
+      if (!question || question.length > 480) return failure(res, 400, 'INVALID_QUESTION', '請輸入 1 至 480 字的問題。');
+      const answer = await lineQuestionReply(db, origin, user, question, aiClient);
+      return respond(res, 200, { data: { answer } });
+    }
     if (req.method === 'GET' && pathname === lineAuthPath + '/status') {
       return respond(res, 200, { data: await lineLogin.status(req) });
     }
@@ -210,13 +273,51 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
         res.writeHead(303, { Location: '/login-page/index.html?line=unavailable' });
         return res.end();
       }
-      if (pathname.endsWith('/callback')) return lineLogin.callback(req, res, url, establishSession);
+      if (pathname.endsWith('/callback')) return lineLogin.callback(req, res, url, establishSession, () => currentUser(db, req));
       if (!admitLogin(req.socket.remoteAddress)) {
         return failure(res, 429, 'TOO_MANY_ATTEMPTS', '登入嘗試過多，請稍後再試。');
       }
       return lineLogin.start(req, res);
     }
+    if (req.method === 'POST' && ['/api/v1/auth/recovery', '/api/v1/auth/verify', '/api/v1/auth/reset'].includes(pathname)) {
+      if (!admitLogin('recovery:' + req.socket.remoteAddress)) return failure(res, 429, 'TOO_MANY_ATTEMPTS', '操作過於頻繁，請稍後再試。');
+      const input = await readJson(req, 4096);
+      if (pathname.endsWith('/recovery')) {
+        if (!mailer) return failure(res, 503, 'MAIL_UNAVAILABLE', '電子郵件服務尚未設定，請稍後再試。');
+        const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
+        if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return failure(res, 400, 'INVALID_EMAIL', '請輸入有效的 Email。');
+        const { rows } = await db.query('SELECT id,email,email_verified FROM users WHERE email=$1 AND disabled_at IS NULL', [email]);
+        if (rows[0]) {
+          try { await sendLink(rows[0], rows[0].email_verified ? 'reset' : 'verify'); }
+          catch { return failure(res, 503, 'MAIL_FAILED', '信件目前無法寄送，請稍後再試。'); }
+        }
+        return respond(res, 200, { message: '若信箱已註冊，將收到驗證或重設密碼信。' });
+      }
+      const token = typeof input?.token === 'string' && /^[a-f0-9]{64}$/.test(input.token) ? input.token : '';
+      if (!token) return failure(res, 400, 'INVALID_TOKEN', '連結無效或已過期。');
+      if (pathname.endsWith('/verify')) {
+        const result = await db.query(`
+          WITH used AS (DELETE FROM auth_tokens WHERE token_hash=$1 AND purpose='verify' AND expires_at>now() RETURNING user_id)
+          UPDATE users SET email_verified=true FROM used WHERE users.id=used.user_id AND users.disabled_at IS NULL RETURNING users.id
+        `, [tokenHash(token)]);
+        if (!result.rows.length) return failure(res, 400, 'INVALID_TOKEN', '連結無效或已過期。');
+        return respond(res, 200, { message: '信箱驗證完成，請登入。' });
+      }
+      const password = input?.password;
+      if (typeof password !== 'string' || password.length < 8 || password.length > 128 || Buffer.byteLength(password, 'utf8') > 256) return failure(res, 400, 'INVALID_PASSWORD', '密碼須為 8 至 128 字。');
+      const hash = await hashPassword(password);
+      const result = await db.query(`
+        WITH used AS (DELETE FROM auth_tokens WHERE token_hash=$1 AND purpose='reset' AND expires_at>now() RETURNING user_id),
+        updated AS (UPDATE users SET password_hash=$2 FROM used WHERE users.id=used.user_id AND users.disabled_at IS NULL RETURNING users.id),
+        revoked AS (UPDATE sessions SET revoked_at=now() FROM updated WHERE sessions.user_id=updated.id AND sessions.revoked_at IS NULL)
+        SELECT id FROM updated
+      `, [tokenHash(token), hash]);
+      if (!result.rows.length) return failure(res, 400, 'INVALID_TOKEN', '連結無效或已過期。');
+      await db.query("DELETE FROM auth_tokens WHERE user_id=$1 AND purpose='reset'", [result.rows[0].id]);
+      return respond(res, 200, { message: '密碼已更新，請使用新密碼登入。' });
+    }
     if (req.method === 'POST' && pathname === '/api/v1/auth/register') {
+      if (!mailer) return failure(res, 503, 'MAIL_UNAVAILABLE', '電子郵件服務尚未設定，暫時無法註冊。');
       if (!admitLogin('register:' + req.socket.remoteAddress) || activeChecks >= 4) {
         return failure(res, 429, 'TOO_MANY_ATTEMPTS', '註冊嘗試過多，請稍後再試。');
       }
@@ -225,20 +326,21 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
       const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
       const password = input?.password;
       if (!name || name.length > 60 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-          || typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password, 'utf8') > 256) {
+          || typeof password !== 'string' || password.length < 8 || password.length > 128 || Buffer.byteLength(password, 'utf8') > 256) {
         return failure(res, 400, 'INVALID_REGISTRATION', '請填寫有效的暱稱與 Email，密碼需至少 8 字。');
       }
       activeChecks++;
       try {
         const hash = await hashPassword(password);
         const result = await db.query(`
-          INSERT INTO users(id,email,display_name,role,password_hash)
-          VALUES($1,$2,$3,'student',$4) ON CONFLICT(email) DO NOTHING RETURNING *
+          INSERT INTO users(id,email,display_name,role,password_hash,email_verified)
+          VALUES($1,$2,$3,'student',$4,false) ON CONFLICT(email) WHERE deleted_at IS NULL DO NOTHING RETURNING *
         `, [randomUUID(), email, name, hash]);
         if (!result.rows.length) return failure(res, 409, 'EMAIL_EXISTS', '此 Email 已註冊，請直接登入。');
         const user = result.rows[0];
-        const session = await establishSession(req, user);
-        return respond(res, 201, { data: publicUser(user) }, { 'Set-Cookie': session });
+        try { await sendLink(user, 'verify'); }
+        catch { return failure(res, 503, 'MAIL_FAILED', '驗證信無法寄送，請使用忘記密碼重新寄送。'); }
+        return respond(res, 201, { message: '請至信箱點擊驗證連結，再登入帳號。' });
       } finally { activeChecks--; }
     }
     if (req.method === 'POST' && pathname === '/api/v1/auth/login') return login(req, res);
@@ -249,6 +351,37 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
       );
       res.writeHead(204, { 'Set-Cookie': cookie('', 0, secure) });
       return res.end();
+    }
+    const adminAccount = /^\/api\/v1\/admin\/accounts(?:\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))?$/.exec(pathname);
+    if (adminAccount) {
+      const admin = await currentUser(db, req);
+      if (admin?.role !== 'admin') return failure(res, 403, 'FORBIDDEN', '請使用管理員帳號。');
+      const id = adminAccount[1];
+      if (!id && req.method === 'GET') {
+        const { rows } = await db.query(
+          'SELECT id, email, display_name, role, disabled_at FROM users WHERE deleted_at IS NULL ORDER BY email',
+        );
+        return respond(res, 200, { data: rows.map(user => ({
+          ...user, protected: protectedAccounts.includes(user.email),
+        })) });
+      }
+      if (id && req.method === 'DELETE') {
+        const { rows } = await db.query(`
+          WITH removed AS (
+            UPDATE users SET deleted_at=now(), disabled_at=COALESCE(disabled_at,now())
+            WHERE id=$1 AND deleted_at IS NULL AND NOT (email=ANY($2::text[])) RETURNING id
+          ), revoked AS (
+            UPDATE sessions SET revoked_at=now() FROM removed
+            WHERE sessions.user_id=removed.id AND sessions.revoked_at IS NULL
+          )
+          SELECT id FROM removed
+        `, [id, protectedAccounts]);
+        if (rows.length) return respond(res, 200, { message: '已刪除帳號。', self: id === admin.id });
+        const target = await db.query('SELECT email FROM users WHERE id=$1 AND deleted_at IS NULL', [id]);
+        if (protectedAccounts.includes(target.rows[0]?.email)) return failure(res, 403, 'PROTECTED_ACCOUNT', '測試帳號受到保護。');
+        return failure(res, 404, 'ACCOUNT_NOT_FOUND', '找不到帳號。');
+      }
+      return failure(res, 405, 'METHOD_NOT_ALLOWED', '不支援這項操作。');
     }
     const adminReport = /^\/api\/v1\/admin\/reports(?:\/([1-9]\d{0,17}))?$/.exec(pathname);
     if (adminReport || ['/api/v1/reports', '/api/v1/reports/unread', '/api/v1/reports/read'].includes(pathname)) {
@@ -498,4 +631,3 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = 1;
   });
 }
-

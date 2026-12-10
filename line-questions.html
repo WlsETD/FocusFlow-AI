@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LINE 問答 · FocusFlow AI</title>
+  <link rel="stylesheet" href="/site-font.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f0fa; color: #261739; font-family: system-ui, sans-serif; }
+    main { width: min(100%, 740px); margin-inline: auto; padding: clamp(16px, 5vw, 48px) clamp(12px, 4vw, 24px); }
+    a { color: #582b91; }
+    main > a { display: inline-flex; align-items: center; min-height: 44px; }
+    section { margin-top: 20px; padding: clamp(22px, 5vw, 40px); background: white; border: 1px solid #e3d5f1; border-radius: 16px; }
+    h1 { margin: 0 0 20px; font-size: clamp(26px, 6vw, 36px); }
+    label { display: block; font-weight: 700; margin-bottom: 8px; }
+    textarea { width: 100%; padding: 12px; border: 1px solid #bfaace; border-radius: 8px; font: inherit; resize: vertical; }
+    button { margin-top: 12px; min-height: 44px; border: 0; border-radius: 8px; padding: 10px 20px; background: #582b91; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: default; }
+    #answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+    #status { color: #583775; }
+    @media (max-width: 480px) {
+      section { margin-top: 8px; padding: 18px 16px; border-radius: 12px; }
+      h1 { margin-bottom: 12px; }
+      textarea { font-size: 16px; }
+      form button { width: 100%; }
+    }
+    :focus-visible { outline: 3px solid #9f67dc; outline-offset: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/index.html">← 返回課程</a>
+    <section aria-labelledby="title">
+      <h1 id="title">LINE 問答</h1>
+      <p id="status" role="status">正在確認 LINE 連結狀態…</p>
+      <form id="connect" method="post" action="/api/v1/auth/line/connect" hidden>
+        <button type="submit">點擊我串接</button>
+      </form>
+      <form id="question" hidden>
+        <label for="message">你的問題</label>
+        <textarea id="message" rows="4" maxlength="480" required placeholder="例如：變數"></textarea>
+        <button type="submit">送出問題</button>
+      </form>
+      <div id="answer" aria-live="polite"></div>
+    </section>
+  </main>
+  <script>
+    const status = document.querySelector('#status');
+    const connect = document.querySelector('#connect');
+    const form = document.querySelector('#question');
+    const output = document.querySelector('#answer');
+    const result = new URLSearchParams(location.search).get('line');
+    const messages = {
+      linked: 'LINE 已連結。',
+      conflict: '這個 LINE 帳號或 FocusFlow 帳號已與其他帳號連結。',
+      cancelled: '已取消連結 LINE。',
+      failed: 'LINE 連結未完成，請再試一次。',
+    };
+
+    async function loadConnection() {
+      try {
+        const response = await fetch('/api/v1/auth/line/connect');
+        if (!response.ok) throw new Error();
+        const { data } = await response.json();
+        status.textContent = messages[result] || (data.linked ? 'LINE 已連結。' : data.enabled ? '請先連結你的 LINE 帳號。' : 'LINE 登入服務尚未設定。');
+        connect.hidden = data.linked;
+        connect.querySelector('button').disabled = !data.enabled;
+        form.hidden = !data.linked;
+      } catch {
+        status.textContent = '目前無法確認 LINE 連結狀態，請稍後再試。';
+      }
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const question = document.querySelector('#message').value.trim();
+      if (!question) return;
+      const button = form.querySelector('button');
+      button.disabled = true;
+      output.textContent = '正在查詢教材…';
+      try {
+        const response = await fetch('/api/v1/student/line-question', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || '查詢失敗。');
+        output.replaceChildren(...result.data.answer.split('\n').map(line => {
+          if (!line.startsWith(location.origin + '/learn.html?') && line !== location.origin + '/index.html') {
+            return document.createTextNode(line + '\n');
+          }
+          const link = document.createElement('a');
+          link.href = line;
+          link.textContent = line.endsWith('/index.html') ? '查看全部課程' : '開啟教材片段';
+          return link;
+        }).flatMap(node => node.nodeType === Node.TEXT_NODE ? [node] : [node, document.createTextNode('\n')]));
+      } catch (error) {
+        output.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+    loadConnection();
+  </script>
+</body>
+</html>

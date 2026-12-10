@@ -13,6 +13,7 @@
     "db:import-catalog": "node --env-file-if-exists=.env backend/import-catalog.mjs"
   },
   "dependencies": {
+    "nodemailer": "^10.6.6",
     "openai": "^7.71.0",
     "pg": "^8.23.1"
   },

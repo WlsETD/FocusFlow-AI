@@ -182,21 +182,6 @@
       content: ""; position: absolute; inset-inline-start: -18px; inset-block: 10px;
       width: 4px; border-radius: 0 2.56px 2.56px 0; background: var(--ff-amber);
     }
-    .sidebar-disclosure > summary { list-style: none; }
-    .sidebar-disclosure > summary::-webkit-details-marker { display: none; }
-    .sidebar-disclosure > summary::after {
-      content: ""; width: 7px; height: 7px; flex: none; margin-inline: auto 2px;
-      border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
-    }
-    .sidebar-disclosure[open] > summary::after { transform: rotate(225deg); }
-    .sidebar-line-entry { display: grid; gap: 6px; padding: 4px 12px 8px; }
-    .sidebar-line-entry textarea {
-      width: 100%; min-height: 76px; padding: 8px 10px; resize: vertical;
-      border: 1px solid var(--ff-control-line); border-radius: 5.12px; background: #fff; color: var(--ff-text);
-      font: inherit; font-size: 16px;
-    }
-    .sidebar-line-send { justify-self: end; font-size: 16px; }
-    .sidebar-line-entry p { margin: 0; color: #e5d8f3; font-size: 16px; }
     .sidebar-logout:hover { background: #ff6b8b2e; }
     h1 { margin: 0; font-size: clamp(32px, 4vw, 46px); line-height: 1.15; letter-spacing: -.04em; }
     .intro, .description { color: var(--ff-muted); line-height: 1.7; }
@@ -226,6 +211,11 @@
     .tabs button[aria-pressed="true"], .enter {
       background: var(--ff-violet); color: white; border-color: var(--ff-violet);
     }
+    .tabs .line-tab { background: white; color: var(--ff-violet); border: 1px solid var(--ff-line); }
+    .tabs .line-tab:hover { background: var(--ff-tint); }
+    @media (max-width: 560px) {
+      .overview-heading .tabs { display: none; }
+    }
     .tabs span { font: 600 13px system-ui, sans-serif; margin-left: 5px; }
     :focus-visible { outline: 3px solid var(--ff-focus); outline-offset: 3px; }
     .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
@@ -237,7 +227,7 @@
     }
     #catalog[hidden] { display: none; }
     #catalog:not(.is-library) .course { min-width: 0; border-radius: 11.52px; container-type: inline-size; }
-    #catalog:not(.is-library) .cover { height: auto; aspect-ratio: 10 / 9; }
+    #catalog:not(.is-library) .cover { height: auto; aspect-ratio: 16 / 9; }
     #catalog:not(.is-library) .body { padding: min(5.5cqw, 24px); }
     #catalog:not(.is-library) .body h2 { font-size: clamp(14px, 7cqw, 22px); line-height: 1.35; }
     #catalog:not(.is-library) .body h2,
@@ -394,9 +384,9 @@
       }
       .course-sidebar[inert] { transform: translateY(-10px); }
       .sidebar-nav, .sidebar-actions { grid-template-columns: 1fr; }
-      .sidebar-student, .sidebar-disclosure[open] { grid-column: auto; }
+      .sidebar-student { grid-column: auto; }
       .sidebar-art { display: none; }
-      .sidebar-student, .sidebar-disclosure[open] { grid-column: 1 / -1; }
+      .sidebar-student { grid-column: 1 / -1; }
       .sidebar-item[aria-current="page"]::after { inset-inline-start: -14px; }
       .sidebar-item { padding-inline: 11px; }
     }
@@ -441,6 +431,7 @@
         <button type="button" id="mine-tab" aria-pressed="false">收藏課程 <span></span></button>
         <button type="button" id="reels-tab" aria-pressed="false" aria-controls="course-reels">課程 Reels</button>
         <button type="button" id="study-tab" aria-pressed="false" aria-controls="student-learning">學生學習區</button>
+        <a class="enter line-tab" href="/line-questions.html">LINE 問答</a>
       </div>
     </div>
     <aside class="course-sidebar" id="course-sidebar" aria-label="學生側邊欄">
@@ -450,15 +441,7 @@
         <a class="sidebar-item" href="#mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg><span>收藏課程</span></a>
         <a class="sidebar-item" href="#reels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg><span>課程 Reels</span></a>
         <a class="sidebar-item" href="#study"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM8 15v-3m4 3V8m4 7v-5"/></svg><span>學生學習區</span></a>
-        <details class="sidebar-disclosure">
-          <summary class="sidebar-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4z"/><path d="M9 11h6"/></svg><span>LINE 提問</span></summary>
-          <form class="sidebar-line-entry" id="sidebar-line-form">
-            <textarea rows="3" maxlength="480" required placeholder="輸入你的問題" aria-label="LINE 提問內容"
-              aria-describedby="sidebar-line-status"></textarea>
-            <button class="sidebar-line-send" type="submit" hidden>送出</button>
-            <p id="sidebar-line-status" role="status">LINE 提問尚未串接。</p>
-          </form>
-        </details>
+        <a class="sidebar-item" href="/line-questions.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4z"/><path d="M9 11h6"/></svg><span>LINE 問答</span></a>
       </nav>
       <div class="sidebar-actions">
         <div class="sidebar-art" aria-hidden="true"><p>月光下的山湖，等你歸來。</p></div>
@@ -631,9 +614,6 @@
     const sidebarToggle = document.querySelector('#sidebar-toggle');
     const sidebar = document.querySelector('#course-sidebar');
     const sidebarOverlaysContent = window.matchMedia('(max-width: 850px)');
-    const lineForm = document.querySelector('#sidebar-line-form');
-    const lineQuestion = lineForm.querySelector('textarea');
-    const lineStatus = lineForm.querySelector('[role="status"]');
     const reelPanel = document.querySelector('#course-reels');
     const reelGrid = document.querySelector('#reels-grid');
     const reelEmpty = document.querySelector('#reels-empty');
@@ -699,21 +679,6 @@
     sidebarOverlaysContent.addEventListener('change', event => {
       if (event.matches) setSidebarExpanded(false);
     });
-    const lineDefaultStatus = lineStatus.textContent;
-    lineForm.addEventListener('submit', event => {
-      event.preventDefault();
-      if (!lineQuestion.value.trim()) {
-        lineStatus.textContent = '請先輸入問題。';
-        lineQuestion.focus();
-        return;
-      }
-      lineStatus.textContent = 'LINE 尚未串接，這則提問未送出。';
-    });
-    lineQuestion.addEventListener('input', () => {
-      lineStatus.textContent = lineDefaultStatus;
-    });
-    lineForm.querySelector('.sidebar-line-send').hidden = false;
-
     const covers = {
       'python-intro': '<span class="symbol">&gt;&gt;&gt;</span>',
       html: '<span class="symbol">&lt;/&gt;</span>',

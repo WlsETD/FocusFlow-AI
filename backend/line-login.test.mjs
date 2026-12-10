@@ -153,4 +153,24 @@ test('LINE authorization binds a verified identity to an existing account and re
   const otherTicket = cookie(await call(other, otherState), 'focusflow_line_ticket');
   assert.equal((await call('/api/v1/auth/login', otherTicket, body)).status, 409);
   assert.equal((await db.query('SELECT subject FROM line_identities')).rows.length, 1);
+  const email = 'second-student@test.com';
+  await db.query(`INSERT INTO users(id,email,display_name,role,password_hash)
+    SELECT $1,$2,'第二位學生',role,password_hash FROM users WHERE id=$3`, [randomUUID(), email, user.id]);
+  const signIn = await call('/api/v1/auth/login', null, { email, password: body.password });
+  const secondSession = cookie(signIn, 'focusflow_session');
+  assert.equal((await (await call(line + '/connect', secondSession)).json()).data.linked, false);
+  assert.equal((await call('/line-questions.html', secondSession)).status, 200);
+  assert.equal((await call('/api/v1/student/line-question', secondSession, { question: '課程' })).status, 403);
+  const connect = await call(line + '/connect', secondSession, {});
+  assert.equal(connect.status, 303);
+  authorized = new URL(connect.headers.get('location'));
+  const bindingCallback = line + '/callback?code=test-code&state=' + authorized.searchParams.get('state');
+  const bindingCookie = cookie(connect, 'focusflow_line_state');
+  const completed = await call(bindingCallback, secondSession + '; ' + bindingCookie);
+  assert.equal(completed.headers.get('location'), '/line-questions.html?line=linked');
+  assert.equal((await (await call(line + '/connect', secondSession)).json()).data.linked, true);
+  const answer = await call('/api/v1/student/line-question', secondSession, { question: '課程' });
+  assert.equal(answer.status, 200);
+  assert.match((await answer.json()).data.answer, /目前沒有可學習的課程/);
+
 });

@@ -63,7 +63,7 @@ export async function seed(client, env = process.env) {
     for (const row of rows) {
       await client.query(`
         INSERT INTO users(id, email, display_name, role, password_hash)
-        VALUES ($1, $2, $3, $4, $5) ON CONFLICT (email) DO NOTHING
+        VALUES ($1, $2, $3, $4, $5) ON CONFLICT (email) WHERE deleted_at IS NULL DO NOTHING
       `, row);
     }
     await client.query('COMMIT');

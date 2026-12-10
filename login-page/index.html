@@ -346,6 +346,14 @@
   .btn-line:disabled { opacity: .55; cursor: default; }
   #lineLoginHint { margin-top: 8px; }
   #lineCancelLink { display: block; margin-top: 8px; font-size: 14px; color: var(--violet-700); }
+  #loginStatus:not([hidden]), #resetStatus:not([hidden]), #recoveryStatus:not([hidden]) {
+    margin: 12px 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #edf7f0;
+    color: #174d2a;
+    font-weight: 600;
+  }
   #lineCancelLink[hidden] { display: none; }
 </style>
 <script>
@@ -363,6 +371,30 @@
 
     <!-- 登入（左） -->
     <section class="panel panel-login" id="panelLogin">
+      <form class="form" id="recoveryForm" hidden>
+        <h1>忘記密碼</h1>
+        <p class="tagline">輸入註冊時使用的 Email，我們會寄送重設連結。</p>
+        <div class="field"><input type="email" name="email" required maxlength="254" placeholder="Email" autocomplete="email" aria-label="Email"></div>
+        <button type="submit" class="btn-primary">寄送信件</button>
+        <p id="recoveryStatus" role="status" hidden></p>
+        <p class="switch"><a href="/login-page/index.html">返回登入</a></p>
+      </form>
+      <form class="form" id="resetForm" hidden>
+        <h1>重新設定密碼</h1>
+        <p class="tagline">請輸入新密碼，並再次確認。</p>
+        <div class="field">
+          <input type="password" id="newPassword" placeholder="新密碼（至少 8 字）" autocomplete="new-password" minlength="8" maxlength="128" required aria-label="新密碼">
+          <button type="button" class="toggle-pw" aria-label="顯示密碼"></button>
+        </div>
+        <div class="field">
+          <input type="password" id="confirmPassword" placeholder="確認新密碼" autocomplete="new-password" minlength="8" maxlength="128" required aria-label="確認新密碼">
+          <button type="button" class="toggle-pw" aria-label="顯示密碼"></button>
+        </div>
+        <button type="submit" class="btn-primary" id="resetSubmit">更新密碼</button>
+        <p id="resetStatus" role="status" hidden></p>
+        <p class="switch" id="requestNewReset" hidden><a href="/login-page/index.html?recovery=1">重新寄送重設連結</a></p>
+        <p class="switch"><a href="/login-page/index.html">返回登入</a></p>
+      </form>
       <form class="form" id="loginForm">
         <h1>歡迎回來！</h1>
         <p class="tagline" id="loginHint">請選擇身分體驗。</p>
@@ -375,7 +407,7 @@
             <input type="password" name="password" placeholder="密碼" autocomplete="current-password" aria-label="密碼" maxlength="128" required>
             <button type="button" class="toggle-pw" aria-label="顯示密碼"></button>
           </div>
-          <button type="button" class="recovery" disabled>忘記密碼？</button>
+          <button type="button" class="recovery" id="recoveryButton">忘記密碼？</button>
         </fieldset>
         <div class="field role-field">
           <label for="loginRole">身分</label>
@@ -388,6 +420,7 @@
 
         <button type="submit" class="btn-primary" id="loginSubmit">繼續</button>
         <p id="loginStatus" role="status" hidden></p>
+
         <p id="previewLoginNotice" class="tagline" hidden>展示模式的操作不會同步。<a href="/login-page/index.html">前往資料庫登入</a></p>
 
         <div class="divider">或使用 LINE</div>
@@ -498,6 +531,7 @@
     }
     loginSubmit.disabled = true;
     loginStatus.hidden = true;
+    try { sessionStorage.removeItem('focusflow.emailVerified'); } catch {}
     const { email, password } = loginForm.elements;
     try {
       const user = await window.focusFlowAuth.signIn(email.value, password.value, linkLine);
@@ -530,10 +564,99 @@
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || '註冊失敗，請稍後再試。');
-      try { sessionStorage.setItem('focusflow.studentWelcome', String(Date.now())); } catch {}
-      window.location.assign('../index.html');
+      status.textContent = result.message;
+      button.disabled = false;
     } catch (error) { status.textContent = error.message; button.disabled = false; }
   });
+
+  async function authAction(path, payload) {
+    const response = await fetch('/api/v1/auth/' + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      const error = new Error(result.message || '操作失敗，請稍後再試。');
+      error.code = result.code;
+      throw error;
+    }
+    return result.message;
+  }
+  const recoveryForm = document.getElementById('recoveryForm');
+  document.getElementById('recoveryButton').addEventListener('click', () => {
+    location.assign('/login-page/index.html?recovery=1');
+  });
+  if (new URLSearchParams(location.search).get('recovery') === '1') {
+    loginForm.hidden = true;
+    recoveryForm.hidden = false;
+  }
+  recoveryForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = recoveryForm.querySelector('button[type="submit"]');
+    const status = document.getElementById('recoveryStatus');
+    button.disabled = true;
+    status.hidden = false;
+    status.textContent = '正在寄送…';
+    try {
+      status.textContent = await authAction('recovery', { email: recoveryForm.elements.email.value });
+      button.textContent = '已送出';
+    } catch (error) {
+      status.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+  const tokenParams = new URLSearchParams(location.hash.slice(1));
+  const verifyToken = tokenParams.get('verify');
+  const resetToken = tokenParams.get('reset');
+  let emailVerified = false;
+  try { emailVerified = sessionStorage.getItem('focusflow.emailVerified') === 'true'; } catch {}
+  if (!verifyToken && !resetToken && emailVerified) {
+    loginStatus.textContent = '信箱驗證完成，請登入。';
+    loginStatus.hidden = false;
+  }
+  if (verifyToken || resetToken) {
+    history.replaceState(null, '', location.pathname + location.search);
+    loginStatus.hidden = false;
+    if (verifyToken) {
+      loginStatus.textContent = '正在驗證信箱…';
+      authAction('verify', { token: verifyToken }).then(message => {
+        try { sessionStorage.setItem('focusflow.emailVerified', 'true'); } catch {}
+        loginStatus.textContent = message;
+      })
+        .catch(error => loginStatus.textContent = error.message);
+    } else {
+      loginForm.hidden = true;
+      recoveryForm.hidden = true;
+      const resetForm = document.getElementById('resetForm');
+      const resetStatus = document.getElementById('resetStatus');
+      resetForm.hidden = false;
+      resetForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const password = document.getElementById('newPassword').value;
+        const confirmation = document.getElementById('confirmPassword').value;
+        resetStatus.hidden = false;
+        if (password !== confirmation) { resetStatus.textContent = '兩次輸入的密碼不一致。'; return; }
+        if (new TextEncoder().encode(password).length > 256) {
+          resetStatus.textContent = '密碼太長，請縮短後再試。';
+          return;
+        }
+        const button = document.getElementById('resetSubmit');
+        button.disabled = true;
+        try {
+          resetStatus.textContent = await authAction('reset', { token: resetToken, password });
+          resetForm.querySelectorAll('input').forEach(input => { input.value = ''; input.disabled = true; });
+          button.textContent = '密碼已更新';
+        } catch (error) {
+          resetStatus.textContent = error.message;
+          if (error.code === 'INVALID_TOKEN') {
+            resetStatus.textContent = '此重設連結可能已過期或已使用。請重新寄送連結。';
+            document.getElementById('requestNewReset').hidden = false;
+          } else {
+            button.disabled = false;
+          }
+        }
+      });
+    }
+  }
 
   // 登入 <-> 註冊：插圖滑動、面板淡入淡出
   function setMode(mode) {

@@ -84,11 +84,14 @@ async function replyFor(db, settings, event, aiClient) {
   `, [settings.loginChannelId, event.source.userId]);
   const user = result.rows[0];
   if (!user) return '請先在 FocusFlow 網站用 LINE 登入，並綁定學生帳號。\n' + settings.origin + '/login-page/';
-  const text = event.message.text.trim();
+  return lineQuestionReply(db, settings.origin, user, event.message.text.trim(), aiClient);
+}
+
+export async function lineQuestionReply(db, origin, user, text, aiClient) {
   if (['說明', '幫助', 'help'].includes(text.toLowerCase())) {
     return '輸入「課程」查看可學習的課程，或直接輸入教材關鍵字，例如「變數」，搜尋逐字稿與時間點。';
   }
-  if (text !== '課程') return searchReply(db, settings.origin, user, text, aiClient);
+  if (text !== '課程') return searchReply(db, origin, user, text, aiClient);
   const { rows: courses } = await db.query(`
     SELECT c.slug, c.title
     FROM courses c
@@ -98,9 +101,9 @@ async function replyFor(db, settings, event, aiClient) {
   `, [user.id]);
   if (!courses.length) return '目前沒有可學習的課程。';
   const list = courses.map(course =>
-    course.title + '\n' + settings.origin + '/learn.html?course=' + encodeURIComponent(course.slug),
+    course.title + '\n' + origin + '/learn.html?course=' + encodeURIComponent(course.slug),
   );
-  return '你的課程\n\n' + list.join('\n\n') + '\n\n全部課程：' + settings.origin + '/index.html';
+  return '你的課程\n\n' + list.join('\n\n') + '\n\n全部課程：' + origin + '/index.html';
 }
 
 export async function handleLineWebhook(req, db, settings, fetcher, aiClient = null) {

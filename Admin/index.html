@@ -11,8 +11,17 @@
   textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
   main { overflow-x: auto; }
 </style>
-<header><h1>問題回報</h1><button id="logout">登出</button></header>
+<header><h1>管理員後台</h1><button id="logout">登出</button></header>
 <main>
+  <section aria-labelledby="accounts-title">
+    <h2 id="accounts-title">帳號管理</h2>
+    <p id="accounts-status" role="status"></p>
+    <table>
+      <thead><tr><th>名稱</th><th>Email</th><th>身分</th><th>操作</th></tr></thead>
+      <tbody id="accounts"></tbody>
+    </table>
+  </section>
+  <h2>問題回報</h2>
   <p id="status" role="status"></p>
   <table>
     <thead><tr><th>回報人</th><th>類型與影響</th><th>問題內容</th><th>管理員回覆</th></tr></thead>
@@ -71,6 +80,45 @@
     finally { more.disabled = false; }
   };
   document.querySelector('#logout').onclick = () => window.focusFlowAuth.signOut().catch(error => { status.textContent = error.message; });
+  const accountStatus = document.querySelector('#accounts-status');
+  const accountTable = document.querySelector('#accounts');
+  async function loadAccounts() {
+    const response = await fetch('/api/v1/admin/accounts');
+    if (!response.ok) throw new Error('無法載入帳號。');
+    const { data } = await response.json();
+    const roles = { student: '學生', teacher: '教師', admin: '管理員' };
+    for (const user of data) {
+      const row = accountTable.insertRow();
+      row.insertCell().textContent = user.display_name;
+      row.insertCell().textContent = user.email;
+      row.insertCell().textContent = roles[user.role];
+      const action = row.insertCell();
+      if (user.protected) {
+        action.textContent = '受保護的測試帳號';
+        continue;
+      }
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '刪除帳號';
+      action.append(remove);
+      remove.onclick = async () => {
+        if (!confirm('要刪除 ' + user.email + ' 的帳號嗎？此帳號將無法再登入。')) return;
+        remove.disabled = true;
+        try {
+          const result = await fetch('/api/v1/admin/accounts/' + user.id, { method: 'DELETE' });
+          const body = await result.json();
+          if (!result.ok) throw new Error(body.message || '無法刪除帳號。');
+          row.remove();
+          accountStatus.textContent = '已刪除 ' + user.email + '。';
+          if (body.self) location.assign('/login-page/index.html');
+        } catch (error) {
+          accountStatus.textContent = error.message;
+          remove.disabled = false;
+        }
+      };
+    }
+  }
+  loadAccounts().catch(error => { accountStatus.textContent = error.message; });
   load().catch(error => { status.textContent = error.message; });
 </script>
 </html>

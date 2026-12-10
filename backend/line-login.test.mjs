@@ -173,4 +173,10 @@ test('LINE authorization binds a verified identity to an existing account and re
   assert.equal(answer.status, 200);
   assert.match((await answer.json()).data.answer, /目前沒有可學習的課程/);
 
+  await db.query("UPDATE users SET deleted_at=now(), disabled_at=now() WHERE email=$1", [email]);
+  const identities = await db.query('SELECT subject FROM line_identities');
+  assert.deepEqual(identities.rows.map(row => row.subject), ['U' + 'a'.repeat(32)]);
+  const [afterDeletion, afterDeletionState] = await begin();
+  assert.match((await call(afterDeletion, afterDeletionState)).headers.get('location'), /line=link$/);
+
 });

@@ -121,7 +121,10 @@ export function createLineLogin({ db, settings, secure, fetcher = fetch }) {
       if (student?.id !== bindUserId || student.role !== 'student') return fail();
       const result = await db.query(`
         INSERT INTO line_identities(channel_id, subject, user_id)
-        VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING user_id
+        SELECT $1, $2, id FROM users
+        WHERE id = $3 AND disabled_at IS NULL AND deleted_at IS NULL
+        FOR UPDATE
+        ON CONFLICT DO NOTHING RETURNING user_id
       `, [settings.channelId, subject, student.id]);
       return fail(result.rows.length ? 'linked' : 'conflict');
     }
@@ -153,7 +156,10 @@ export function createLineLogin({ db, settings, secure, fetcher = fetch }) {
         RETURNING channel_id, subject
       ), linked AS (
         INSERT INTO line_identities(channel_id, subject, user_id)
-        SELECT channel_id, subject, $3 FROM ticket
+        SELECT ticket.channel_id, ticket.subject, users.id
+        FROM ticket CROSS JOIN users
+        WHERE users.id = $3 AND users.disabled_at IS NULL AND users.deleted_at IS NULL
+        FOR UPDATE OF users
         ON CONFLICT DO NOTHING RETURNING user_id
       )
       SELECT EXISTS (SELECT 1 FROM ticket) AS valid, EXISTS (SELECT 1 FROM linked) OR EXISTS (

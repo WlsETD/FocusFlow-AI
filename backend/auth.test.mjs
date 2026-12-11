@@ -26,7 +26,7 @@ test('migrates an empty database and enforces account roles and logout', async t
   assert.deepEqual(rows.map(row => row.role), ['student', 'teacher']);
   assert.ok(rows.every(row => row.password_hash !== env.SEED_STUDENT_PASSWORD
     && row.password_hash !== env.SEED_TEACHER_PASSWORD));
-  assert.equal((await db.query('SELECT version FROM schema_migrations')).rows.length, 20);
+  assert.equal((await db.query('SELECT version FROM schema_migrations')).rows.length, 21);
 
   // Bind to a port selected by the OS. Construct the app with the actual origin.
   const listener = createApp({ db, origin: 'http://focusflow.test' });

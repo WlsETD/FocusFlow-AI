@@ -111,7 +111,7 @@ async function readLogin(req) {
   const password = body?.password;
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
       || typeof password !== 'string' || password.length < 1 || password.length > 128) return null;
-  return { email, password, linkLine: body.linkLine === true };
+  return { email, password };
 }
 
 function publicUser(row) {
@@ -216,15 +216,8 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
       if (!user || !valid) return failure(res, 401, 'INVALID_CREDENTIALS', 'Email 或密碼不正確。');
       if (!user.email_verified) return failure(res, 403, 'EMAIL_UNVERIFIED', '請先驗證信箱。可透過忘記密碼重新寄送驗證信。');
 
-      if (input.linkLine) {
-        const link = await lineLogin.link(req, user);
-        if (link !== 'linked') {
-          return failure(res, 409, 'LINE_LINK_FAILED', link === 'conflict'
-            ? '這個 LINE 或 FocusFlow 帳號已綁定其他帳號。' : 'LINE 驗證已失效，請重新使用 LINE 登入。');
-        }
-      }
       const session = await establishSession(req, user);
-      respond(res, 200, { data: publicUser(user) }, { 'Set-Cookie': lineLogin.enabled ? [session, lineLogin.clearTicket()] : session });
+      respond(res, 200, { data: publicUser(user) }, { 'Set-Cookie': session });
     } finally {
       activeChecks--;
     }
@@ -241,7 +234,8 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
       if (user.role !== 'student') return failure(res, 403, 'FORBIDDEN', '請使用學生帳號。');
 
       const connected = lineSettings && await db.query(
-        'SELECT 1 FROM line_identities WHERE channel_id=$1 AND user_id=$2', [lineSettings.channelId, user.id],
+        `SELECT 1 FROM line_identities WHERE channel_id=$1 AND user_id=$2
+         UNION ALL SELECT 1 FROM users WHERE line_channel=$1 AND id=$2`, [lineSettings.channelId, user.id],
       );
       const linked = Boolean(connected?.rows.length);
       if (pathname.endsWith('/connect') && req.method === 'GET') {
@@ -252,7 +246,7 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
         return failure(res, 429, 'TOO_MANY_ATTEMPTS', '操作過於頻繁，請稍後再試。');
       }
       if (pathname.endsWith('/connect')) {
-        if (!lineLogin.enabled || linked) {
+        if (!lineLogin.enabled || linked || !user.email) {
           res.writeHead(303, { Location: lineQuestionsPage + '?line=' + (linked ? 'linked' : 'unavailable') });
           return res.end();
         }
@@ -266,7 +260,7 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
       return respond(res, 200, { data: { answer } });
     }
     if (req.method === 'GET' && pathname === lineAuthPath + '/status') {
-      return respond(res, 200, { data: await lineLogin.status(req) });
+      return respond(res, 200, { data: { enabled: lineLogin.enabled, pending: false } });
     }
     if (req.method === 'GET' && [lineAuthPath + '/start', lineAuthPath + '/callback'].includes(pathname)) {
       if (!lineLogin.enabled) {
@@ -369,7 +363,7 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
         const { rows } = await db.query(`
           WITH removed AS (
             UPDATE users SET deleted_at=now(), disabled_at=COALESCE(disabled_at,now())
-            WHERE id=$1 AND deleted_at IS NULL AND NOT (email=ANY($2::text[])) RETURNING id
+            WHERE id=$1 AND deleted_at IS NULL AND (email IS NULL OR NOT (email=ANY($2::text[]))) RETURNING id
           ), revoked AS (
             UPDATE sessions SET revoked_at=now() FROM removed
             WHERE sessions.user_id=removed.id AND sessions.revoked_at IS NULL

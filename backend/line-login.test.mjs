@@ -6,7 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { migrate, seed } from './database.mjs';
 import { createApp } from './server.mjs';
 
-test('LINE authorization binds a verified identity to an existing account and reuses its role', async t => {
+test('LINE sign-in creates a separate student even when an email account links the same LINE', async t => {
   const db = new PGlite();
   const client = {
     query: (text, args) => args ? db.query(text, args) : db.exec(text).then(result => result[0]),
@@ -89,21 +89,17 @@ test('LINE authorization binds a verified identity to an existing account and re
   assert.match(rejected.headers.get('location'), /line=failed$/);
   assert.equal(exchanges, 0);
   const first = await call(callback, state);
-  assert.match(first.headers.get('location'), /line=link$/);
-  const ticket = cookie(first, 'focusflow_line_ticket');
-  assert.match(ticket, /^focusflow_line_ticket=[a-f0-9]{64}$/);
-  assert.equal((await (await call(line + '/status', ticket)).json()).data.pending, true);
+  assert.equal(first.headers.get('location'), '/index.html?line=welcome');
+  const session = cookie(first, 'focusflow_session');
+  const user = (await (await call('/api/v1/auth/me', session)).json()).data;
+  assert.equal(user.role, 'student');
+  assert.equal(user.email, null);
+  assert.equal((await (await call(line + '/connect', session)).json()).data.linked, true);
   assert.match((await call(callback, state)).headers.get('location'), /line=failed$/);
   assert.equal(exchanges, 1);
-
-  const body = { email: 'student@test.com', password: 'student-for-line-test', linkLine: true };
-  assert.equal((await call('/api/v1/auth/login', ticket, { ...body, password: 'wrong' })).status, 401);
-  assert.equal((await (await call(line + '/status', ticket)).json()).data.pending, true);
-  const linked = await call('/api/v1/auth/login', ticket, body);
-  assert.equal(linked.status, 200);
-  const user = (await linked.json()).data;
-  assert.equal(user.role, 'student');
-  assert.equal((await call('/api/v1/auth/login', ticket, body)).status, 409);
+  const body = { email: 'student@test.com', password: 'student-for-line-test' };
+  const emailUser = (await (await call('/api/v1/auth/login', null, body)).json()).data;
+  assert.notEqual(emailUser.id, user.id);
 
   const [repeat, repeatState] = await begin();
   const direct = await call(repeat, repeatState);
@@ -148,14 +144,8 @@ test('LINE authorization binds a verified identity to an existing account and re
 
   lineSubject = 'U' + 'b'.repeat(32);
   assert.equal((await webhook('event-3')).status, 200);
-  assert.match(replies.at(-1), /綁定學生帳號/);
-  const [other, otherState] = await begin();
-  const otherTicket = cookie(await call(other, otherState), 'focusflow_line_ticket');
-  assert.equal((await call('/api/v1/auth/login', otherTicket, body)).status, 409);
-  assert.equal((await db.query('SELECT subject FROM line_identities')).rows.length, 1);
-  const email = 'second-student@test.com';
-  await db.query(`INSERT INTO users(id,email,display_name,role,password_hash)
-    SELECT $1,$2,'第二位學生',role,password_hash FROM users WHERE id=$3`, [randomUUID(), email, user.id]);
+  assert.match(replies.at(-1), /用 LINE 登入/);
+  const email = body.email;
   const signIn = await call('/api/v1/auth/login', null, { email, password: body.password });
   const secondSession = cookie(signIn, 'focusflow_session');
   assert.equal((await (await call(line + '/connect', secondSession)).json()).data.linked, false);
@@ -173,10 +163,21 @@ test('LINE authorization binds a verified identity to an existing account and re
   assert.equal(answer.status, 200);
   assert.match((await answer.json()).data.answer, /目前沒有可學習的課程/);
 
+  async function signInLine() {
+    const [path, state] = await begin();
+    const result = await call(path, state);
+    assert.equal(result.headers.get('location'), '/index.html?line=welcome');
+    return (await (await call('/api/v1/auth/me', cookie(result, 'focusflow_session'))).json()).data;
+  }
+  const independent = await signInLine();
+  assert.notEqual(independent.id, emailUser.id);
+  assert.notEqual(independent.id, user.id);
+  assert.equal(independent.email, null);
   await db.query("UPDATE users SET deleted_at=now(), disabled_at=now() WHERE email=$1", [email]);
-  const identities = await db.query('SELECT subject FROM line_identities');
-  assert.deepEqual(identities.rows.map(row => row.subject), ['U' + 'a'.repeat(32)]);
-  const [afterDeletion, afterDeletionState] = await begin();
-  assert.match((await call(afterDeletion, afterDeletionState)).headers.get('location'), /line=link$/);
+  assert.equal((await db.query('SELECT subject FROM line_identities')).rows.length, 0);
+  assert.equal((await signInLine()).id, independent.id);
+  await db.query("UPDATE users SET disabled_at=now() WHERE id=$1", [independent.id]);
+  const [blocked, blockedState] = await begin();
+  assert.match((await call(blocked, blockedState)).headers.get('location'), /line=disabled$/);
 
 });

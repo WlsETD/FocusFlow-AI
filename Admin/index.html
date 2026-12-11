@@ -42,7 +42,7 @@
     if (!data.length && !before) status.textContent = '目前沒有問題回報。';
     for (const report of data) {
       const row = table.insertRow();
-      row.insertCell().textContent = report.email + '\n' + new Date(report.created_at).toLocaleString('zh-TW');
+      row.insertCell().textContent = (report.email || 'LINE 帳號') + '\n' + new Date(report.created_at).toLocaleString('zh-TW');
       row.insertCell().textContent = report.category + '\n' + report.impact;
       row.insertCell().textContent = report.description;
       const cell = row.insertCell();
@@ -90,7 +90,7 @@
     for (const user of data) {
       const row = accountTable.insertRow();
       row.insertCell().textContent = user.display_name;
-      row.insertCell().textContent = user.email;
+      row.insertCell().textContent = user.email || 'LINE 帳號';
       row.insertCell().textContent = roles[user.role];
       const action = row.insertCell();
       if (user.protected) {
@@ -102,14 +102,14 @@
       remove.textContent = '刪除帳號';
       action.append(remove);
       remove.onclick = async () => {
-        if (!confirm('要刪除 ' + user.email + ' 的帳號嗎？此帳號將無法再登入。')) return;
+        if (!confirm('要刪除 ' + (user.email || user.display_name) + ' 的帳號嗎？此帳號將無法再登入。')) return;
         remove.disabled = true;
         try {
           const result = await fetch('/api/v1/admin/accounts/' + user.id, { method: 'DELETE' });
           const body = await result.json();
           if (!result.ok) throw new Error(body.message || '無法刪除帳號。');
           row.remove();
-          accountStatus.textContent = '已刪除 ' + user.email + '。';
+          accountStatus.textContent = '已刪除 ' + (user.email || user.display_name) + '。';
           if (body.self) location.assign('/login-page/index.html');
         } catch (error) {
           accountStatus.textContent = error.message;

@@ -63,7 +63,7 @@
         const response = await fetch('/api/v1/auth/line/connect');
         if (!response.ok) throw new Error();
         const { data } = await response.json();
-        status.textContent = messages[result] || (data.linked ? 'LINE 已連結。' : data.enabled ? '請先連結你的 LINE 帳號。' : 'LINE 登入服務尚未設定。');
+        status.textContent = messages[result] || (data.linked ? 'LINE 已連結。' : data.enabled ? '連結後，LINE 官方帳號會使用這個 Email 帳號的課程。用 LINE 登入網站時仍會進入獨立帳號。' : 'LINE 登入服務尚未設定。');
         connect.hidden = data.linked;
         connect.querySelector('button').disabled = !data.enabled;
         form.hidden = !data.linked;

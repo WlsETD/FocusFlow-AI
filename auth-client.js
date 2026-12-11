@@ -11,11 +11,11 @@ window.focusFlowAuth = {
     return payload.data;
   },
 
-  signIn(email, password, linkLine = false) {
+  signIn(email, password) {
     return this.request('login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, linkLine }),
+      body: JSON.stringify({ email, password }),
     });
   },
 

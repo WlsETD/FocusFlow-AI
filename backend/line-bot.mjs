@@ -78,12 +78,17 @@ async function searchReply(db, origin, user, text, aiClient) {
 
 async function replyFor(db, settings, event, aiClient) {
   const result = await db.query(`
-    SELECT u.id, u.role
-    FROM line_identities i JOIN users u ON u.id = i.user_id
-    WHERE i.channel_id = $1 AND i.subject = $2 AND u.role = 'student' AND u.disabled_at IS NULL
+    WITH binding AS (
+      SELECT user_id FROM line_identities WHERE channel_id=$1 AND subject=$2
+    )
+    SELECT id, role FROM users
+    WHERE role='student' AND disabled_at IS NULL AND deleted_at IS NULL AND (
+      id IN (SELECT user_id FROM binding) OR
+      (line_channel=$1 AND line_subject=$2 AND NOT EXISTS (SELECT 1 FROM binding))
+    )
   `, [settings.loginChannelId, event.source.userId]);
   const user = result.rows[0];
-  if (!user) return '請先在 FocusFlow 網站用 LINE 登入，並綁定學生帳號。\n' + settings.origin + '/login-page/';
+  if (!user) return '請先用 LINE 登入 FocusFlow，或在 Email 學生帳號內連結 LINE。\n' + settings.origin + '/login-page/';
   return lineQuestionReply(db, settings.origin, user, event.message.text.trim(), aiClient);
 }
 

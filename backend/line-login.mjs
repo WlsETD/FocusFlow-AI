@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { sessionToken, tokenHash } from './credentials.mjs';
 
 export const lineAuthPath = '/api/v1/auth/line';
@@ -49,17 +49,6 @@ export function createLineLogin({ db, settings, secure, fetcher = fetch }) {
   function hashFor(req, name) {
     const token = readCookie(req, name);
     return token ? tokenHash(token) : null;
-  }
-
-  async function status(req) {
-    if (!settings) return { enabled: false, pending: false };
-    const hash = hashFor(req, ticketName);
-    if (!hash) return { enabled: true, pending: false };
-    const result = await db.query(
-      'SELECT 1 FROM line_link_tickets WHERE token_hash = $1 AND expires_at > now() AND channel_id = $2',
-      [hash, settings.channelId],
-    );
-    return { enabled: true, pending: result.rows.length > 0 };
   }
 
   async function start(req, res, bindUser = null) {
@@ -122,53 +111,25 @@ export function createLineLogin({ db, settings, secure, fetcher = fetch }) {
       const result = await db.query(`
         INSERT INTO line_identities(channel_id, subject, user_id)
         SELECT $1, $2, id FROM users
-        WHERE id = $3 AND disabled_at IS NULL AND deleted_at IS NULL
+        WHERE id = $3 AND email IS NOT NULL AND disabled_at IS NULL AND deleted_at IS NULL
         FOR UPDATE
         ON CONFLICT DO NOTHING RETURNING user_id
       `, [settings.channelId, subject, student.id]);
       return fail(result.rows.length ? 'linked' : 'conflict');
     }
-    const { rows: [user] } = await db.query(
-      'SELECT u.id, u.role, u.disabled_at FROM line_identities i JOIN users u ON u.id = i.user_id WHERE i.channel_id = $1 AND i.subject = $2',
-      [settings.channelId, subject],
-    );
-    if (user?.disabled_at) return fail('disabled');
-    if (user) {
-      const session = await establishSession(req, user);
-      const destination = user.role === 'teacher' ? '/Teacher/index.html' : '/index.html?line=welcome';
-      return redirect(res, destination, [stateCookie(), ticketCookie(), session]);
-    }
-
-    const ticket = sessionToken();
-    await db.query(
-      "INSERT INTO line_link_tickets(token_hash, channel_id, subject, expires_at) VALUES ($1, $2, $3, now() + $4 * interval '1 second')",
-      [tokenHash(ticket), settings.channelId, subject, age],
-    );
-    redirect(res, loginPage + '?line=link', [stateCookie(), ticketCookie(ticket, age)]);
+    // Concurrent callbacks for the same verified identity must share one account.
+    const id = randomUUID();
+    const { rows: [user] } = await db.query(`
+      INSERT INTO users(id, display_name, role, email_verified, line_channel, line_subject)
+      VALUES ($1, $2, 'student', false, $3, $4)
+      ON CONFLICT (line_channel, line_subject) WHERE deleted_at IS NULL
+      DO UPDATE SET line_subject = EXCLUDED.line_subject
+      RETURNING id, role, disabled_at
+    `, [id, 'LINE 學生 ' + id.slice(0, 8), settings.channelId, subject]);
+    if (user.disabled_at) return fail('disabled');
+    const session = await establishSession(req, user);
+    return redirect(res, '/index.html?line=welcome', [stateCookie(), ticketCookie(), session]);
   }
 
-  async function link(req, user) {
-    const hash = hashFor(req, ticketName);
-    if (!settings || !hash) return 'expired';
-    const { rows: [result] } = await db.query(`
-      WITH ticket AS (
-        DELETE FROM line_link_tickets WHERE token_hash = $1 AND expires_at > now() AND channel_id = $2
-        RETURNING channel_id, subject
-      ), linked AS (
-        INSERT INTO line_identities(channel_id, subject, user_id)
-        SELECT ticket.channel_id, ticket.subject, users.id
-        FROM ticket CROSS JOIN users
-        WHERE users.id = $3 AND users.disabled_at IS NULL AND users.deleted_at IS NULL
-        FOR UPDATE OF users
-        ON CONFLICT DO NOTHING RETURNING user_id
-      )
-      SELECT EXISTS (SELECT 1 FROM ticket) AS valid, EXISTS (SELECT 1 FROM linked) OR EXISTS (
-        SELECT 1 FROM ticket t JOIN line_identities i ON i.channel_id = t.channel_id AND i.subject = t.subject
-        WHERE i.user_id = $3
-      ) AS linked
-    `, [hash, settings.channelId, user.id]);
-    return !result.valid ? 'expired' : result.linked ? 'linked' : 'conflict';
-  }
-
-  return { enabled: Boolean(settings), status, start, callback, link, clearTicket: ticketCookie };
+  return { enabled: Boolean(settings), start, callback };
 }

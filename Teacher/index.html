@@ -1005,7 +1005,7 @@ function studentsBody(courseId) {
   const list = state.enrolls.filter(e => e.courseId === courseId);
   const rows = list.map(e => {
     const s = liveTeacher ? e : state.students.find(x => x.email === e.email) || { name: '（新建帳號）', sid: '—' };
-    return `<tr><td><b>${esc(s.name)}</b><br><span class="muted small">${esc(e.email)}</span></td><td>${liveTeacher ? e.completed + '／' + e.total + ' 集' : esc(s.sid)}</td><td>${e.status === 'active' ? '<span class="chip ok">有效</span>' : '<span class="chip mute">已撤銷</span>'}</td><td>${e.status === 'active' ? `<button class="btn btn-danger btn-sm" type="button" data-act="enroll-revoke" data-id="${e.id}" data-course="${courseId}" ${A('enroll.revoke')}>撤銷資格</button>` : '<span class="muted small">歷史紀錄保留</span>'}</td></tr>`;
+    return `<tr><td><b>${esc(s.name)}</b><br><span class="muted small">${esc(e.email || 'LINE 帳號')}</span></td><td>${liveTeacher ? e.completed + '／' + e.total + ' 集' : esc(s.sid)}</td><td>${e.status === 'active' ? '<span class="chip ok">有效</span>' : '<span class="chip mute">已撤銷</span>'}</td><td>${e.status === 'active' ? `<button class="btn btn-danger btn-sm" type="button" data-act="enroll-revoke" data-id="${e.id}" data-course="${courseId}" ${A('enroll.revoke')}>撤銷資格</button>` : '<span class="muted small">歷史紀錄保留</span>'}</td></tr>`;
   }).join('');
   return `<div class="field"><label for="enEmail">逐筆加入：輸入學生註冊時使用的完整 Email</label>
       <div class="row"><input class="input" id="enEmail" type="email" placeholder="${liveTeacher ? 'student@test.com' : 'student12@demo.edu.tw'}" style="flex:1;min-width:200px"><button class="btn btn-primary" type="button" data-act="enroll-add" data-course="${courseId}" ${A('enroll.add')}>加入學生</button></div>

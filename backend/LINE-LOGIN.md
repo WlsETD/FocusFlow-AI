@@ -1,6 +1,6 @@
 # FocusFlow LINE 登入
 
-使用 LINE Login v2.1。第一次授權 LINE 後，使用者需用原有的 FocusFlow 帳密完成綁定。下次用同一個 LINE 帳號登入時會直接進入原有的學生端或教師端。課程、收藏、修課與學習進度仍屬於原本的 FocusFlow 帳號。教師權限沿用資料庫原有角色。
+首次透過 LINE Login v2.1 登入會建立獨立學生帳號，不需要 Email 或密碼。再次登入會回到同一個 LINE 帳號。用 Email 登入的學生可以到「LINE 問答」連結 LINE，供官方帳號查詢該學生的課程。兩個帳號的角色、修課與進度各自獨立。
 
 ## 啟用真實 LINE 登入
 
@@ -9,14 +9,14 @@
 3. 在服務端 `.env` 填入 `LINE_LOGIN_CHANNEL_ID` 和 `LINE_LOGIN_CHANNEL_SECRET`，並將 `PUBLIC_ORIGIN` 設為同一個 HTTPS 來源。
 4. 執行 `npm run db:migrate` 後重新啟動後端。用有權測試該 Channel 的 LINE 帳號按「使用 LINE 登入」。
 
-本機 HTTP 入口繼續支援 FocusFlow 帳密登入。LINE Login 在缺少 Channel 設定或目前網址未使用 HTTPS 時會停用。伺服器以一次性 state、PKCE 和 nonce 驗證授權，並由 LINE 驗證 ID token。LINE 帳號識別與 FocusFlow 帳號綁定，課程權限仍由既有修課紀錄決定。
+本機 HTTP 入口繼續支援 FocusFlow 帳密登入。LINE Login 在缺少 Channel 設定或目前網址未使用 HTTPS 時會停用。伺服器以一次性 state、PKCE 和 nonce 驗證授權，並由 LINE 驗證 ID token。課程權限仍由既有修課紀錄決定。
 
 ## 啟用 LINE 官方帳號 Bot
 
 1. 在同一個 LINE Provider 底下連接 LINE Login Channel 與官方帳號的 Messaging API Channel，讓兩個 Channel 使用相同的使用者識別碼。
 2. 在伺服器的 `.env` 設定 Messaging API 的 `LINE_BOT_CHANNEL_SECRET` 和 `LINE_BOT_CHANNEL_ACCESS_TOKEN`。保留既有的 LINE Login 設定。
 3. 執行 `npm run db:migrate`、重啟服務。在 Messaging API 設定將 webhook 指向 FocusFlow 公開 HTTPS 網址的 `/api/v1/line/webhook`，執行 Verify 並啟用 webhook。
-4. 在 FocusFlow 網站用 LINE 登入並綁定學生帳號。加入官方帳號好友後傳送「課程」，應收到有修課資格的已發布課程與學習連結。
+4. 用 LINE 登入，或在 Email 學生帳號內連結 LINE。加入官方帳號好友後傳送「課程」。若兩種帳號都存在，官方帳號優先查詢主動連結的 Email 帳號，網站則使用目前登入的帳號。
 
 此階段支援一對一聊天室、原始請求驗簽、事件去重及課程清單。事件先寫入資料庫再送出回覆，每個事件只嘗試回覆一次。學生可以輸入教材關鍵字，Bot 會從有修課資格的已發布課程搜尋逐字稿，附上可開啟指定時間點的連結。背景重送與生成式問答尚未啟用。
 

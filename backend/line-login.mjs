@@ -8,6 +8,10 @@ const stateName = 'focusflow_line_state';
 const ticketName = 'focusflow_line_ticket';
 const age = 600;
 
+export function needsLineName(user) {
+  return user.role === 'student' && user.email == null && /^LINE 學生(?: [a-f0-9]{8})?$/i.test(user.display_name);
+}
+
 export function readLineSettings(origin, env = process.env) {
   const channelId = env.LINE_LOGIN_CHANNEL_ID?.trim();
   const channelSecret = env.LINE_LOGIN_CHANNEL_SECRET?.trim();
@@ -124,11 +128,11 @@ export function createLineLogin({ db, settings, secure, fetcher = fetch }) {
       VALUES ($1, $2, 'student', false, $3, $4)
       ON CONFLICT (line_channel, line_subject) WHERE deleted_at IS NULL
       DO UPDATE SET line_subject = EXCLUDED.line_subject
-      RETURNING id, role, disabled_at
-    `, [id, 'LINE 學生 ' + id.slice(0, 8), settings.channelId, subject]);
+      RETURNING id, role, disabled_at, display_name, email
+    `, [id, 'LINE 學生', settings.channelId, subject]);
     if (user.disabled_at) return fail('disabled');
     const session = await establishSession(req, user);
-    return redirect(res, '/index.html?line=welcome', [stateCookie(), ticketCookie(), session]);
+    return redirect(res, needsLineName(user) ? loginPage + '?line=name' : '/index.html?line=welcome', [stateCookie(), ticketCookie(), session]);
   }
 
   return { enabled: Boolean(settings), start, callback };

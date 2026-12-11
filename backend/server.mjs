@@ -8,7 +8,7 @@ import { createPool } from './database.mjs';
 import { handleLineWebhook, createBotStatus, readBotSettings, webhookPath } from './line-bot.mjs';
 import { practiceApi, practicePath } from './practice-api.mjs';
 import { answerCourseQuestion, openAIClient } from './openai-qa.mjs';
-import { createLineLogin, lineAuthPath, lineQuestionsPage, readLineSettings } from './line-login.mjs';
+import { needsLineName, createLineLogin, lineAuthPath, lineQuestionsPage, readLineSettings } from './line-login.mjs';
 import { accessibleCourse, canWatchFile, courseApi, studentCatalog, tutorialVideo, tutorialThumbnail } from './courses.mjs';
 import { mediaRoot, studioApi, uploadLesson } from './teacher-studio.mjs';
 import { hashPassword, sessionToken, tokenHash, verifyPassword } from './credentials.mjs';
@@ -228,6 +228,23 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
     const { pathname } = url;
     if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin !== origin) {
       return failure(res, 403, 'INVALID_ORIGIN', '請從 FocusFlow 網頁送出這個請求。');
+    }
+    if (pathname === lineAuthPath + '/name' && req.method === 'POST') {
+      const user = await currentUser(db, req);
+      if (!user) return failure(res, 401, 'UNAUTHENTICATED', '請重新使用 LINE 登入。');
+      if (!needsLineName(user)) return failure(res, 403, 'FORBIDDEN', '此帳號不需要設定 LINE 暱稱。');
+      const body = await readJson(req, 4096);
+      const name = typeof body?.name === 'string' ? body.name.normalize('NFC').trim() : '';
+      if (!/[^\p{C}\p{Z}\p{M}]/u.test(name) || /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(name)
+          || [...name].length > 24 || needsLineName({ ...user, display_name: name })) {
+        return failure(res, 400, 'INVALID_NAME', '請輸入 1 至 24 字的個人暱稱。');
+      }
+      const result = await db.query(`
+        UPDATE users SET display_name=$2 WHERE id=$1 AND display_name=$3 AND line_subject IS NOT NULL
+          AND email IS NULL AND role='student' AND disabled_at IS NULL AND deleted_at IS NULL RETURNING id
+      `, [user.id, name, user.display_name]);
+      if (!result.rows.length) return failure(res, 409, 'NAME_SET', '暱稱已更新，請重新整理。');
+      return respond(res, 200, { message: '暱稱已儲存。' });
     }
     if (pathname === lineAuthPath + '/connect') {
       const user = await currentUser(db, req);
@@ -573,6 +590,11 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
         return res.end();
       }
       if (user.role !== role) return failure(res, 403, 'FORBIDDEN', '目前帳號無法開啟此頁面。');
+      if (pathname.endsWith('.html') && needsLineName(user)) {
+        const next = encodeURIComponent(pathname + url.search);
+        res.writeHead(303, { Location: '/login-page/index.html?line=name&next=' + next });
+        return res.end();
+      }
       if (pathname === '/learn.html') {
         const slug = url.searchParams.get('course');
         if (slug && !(await accessibleCourse(db, user, slug))) {

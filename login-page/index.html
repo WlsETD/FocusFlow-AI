@@ -353,6 +353,28 @@
     color: #174d2a;
     font-weight: 600;
   }
+  .quick {position:absolute;inset:auto 0 0;z-index:1;color:white;padding:52px 7% 7%;
+    background:linear-gradient(transparent,rgba(37,11,70,.76));}
+  .quick h2 {font-size:clamp(17px,2.9cqh,24px);font-weight:650;letter-spacing:.05em;margin-bottom:14px}
+  .quick-row {display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,1cqw,14px)}
+  .quick button {display:flex;justify-content:center;align-items:center;gap:7px;min-height:48px;
+    border-radius:11px;border:1px solid #ffffff9e;background:#35145e85;color:white;
+    font:600 clamp(14px,1.6cqw,17px) system-ui;cursor:pointer;backdrop-filter:blur(10px);transition:background .18s,color .18s}
+  .quick svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+  .quick button:is(:hover,:focus-visible,[aria-pressed=true]) {background:white;color:var(--violet-800)}
+  .quick button:focus-visible {outline:3px solid #ffd497;outline-offset:3px}
+  .card.is-register .quick,.card:not(.is-register) .quick:not([hidden]) ~ .art-caption {display:none}
+  #nameStatus {color:#922843;margin-top:12px}
+  #nameForm .tagline {line-height:1.7;margin-bottom:20px}
+  @media(max-width:760px),(max-aspect-ratio:1/1) {
+    .quick {padding:8px 5% 12px}
+    .quick h2 {font-size:16px;margin-bottom:7px}
+    .quick button {min-height:44px;gap:4px}
+    .quick svg {width:17px;height:17px}
+    .card:has(.quick:not([hidden])):not(.is-register) .art {height:max(20%,96px)}
+    .card:has(.quick:not([hidden])):not(.is-register) .panel-login {top:calc(max(20%,96px) + var(--pad))}
+  }
+  @container(max-width:340px){.quick svg{display:none}}
 </style>
 <script>
   function handleSkippedTransition(event) {
@@ -369,6 +391,14 @@
 
     <!-- 登入（左） -->
     <section class="panel panel-login" id="panelLogin">
+      <form class="form" id="nameForm" hidden>
+        <h1>想讓大家怎麼稱呼你？</h1>
+        <p class="tagline">為你的 LINE 學生帳號取個暱稱。這個名字會顯示在課程和老師的學生名單中。</p>
+        <div class="field"><input name="nickname" placeholder="暱稱（1 至 24 字）" aria-label="暱稱" autocomplete="nickname" required maxlength="48"></div>
+        <button class="btn-primary" type="submit">儲存並進入課程</button>
+        <p id="nameStatus" role="alert"></p>
+        <p class="switch"><button id="changeAccount" type="button">切換帳號</button></p>
+      </form>
       <form class="form" id="recoveryForm" hidden>
         <h1>忘記密碼</h1>
         <p class="tagline">輸入註冊時使用的 Email，我們會寄送重設連結。</p>
@@ -399,7 +429,7 @@
 
         <fieldset class="pending-fields" disabled hidden aria-label="帳號登入欄位">
           <div class="field">
-            <input type="email" name="email" name="email" required maxlength="254" placeholder="Email" autocomplete="email" aria-label="Email" maxlength="254" required>
+            <input type="email" name="email" required maxlength="254" placeholder="Email" autocomplete="email" aria-label="Email">
           </div>
           <div class="field">
             <input type="password" name="password" placeholder="密碼" autocomplete="current-password" aria-label="密碼" maxlength="128" required>
@@ -462,6 +492,14 @@
     <aside class="art" aria-label="山湖插圖">
       <div class="art-img moon"></div>
       <div class="art-img sunset"></div>
+      <section class="quick" id="quick" aria-label="快速登入" hidden>
+        <h2>快速登入</h2>
+        <div class="quick-row">
+          <button type="button" data-account="teacher"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H11M8 4v4m5 1h4M2 21v-2a4 4 0 0 1 4-4h3l5-4"/><circle cx="6" cy="11" r="2.5"/></svg>教師</button>
+          <button type="button" data-account="student"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v7"/></svg>學生</button>
+          <button type="button" data-account="admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5"/></svg>管理員</button>
+        </div>
+      </section>
       <div class="art-caption">
         <p id="caption">月光下的山湖，等你歸來。</p>
         <div class="nav">
@@ -644,6 +682,52 @@
             button.disabled = false;
           }
         }
+      });
+    }
+  }
+
+  const params = new URLSearchParams(location.search);
+  const quick = document.getElementById('quick');
+  if (window.focusFlowBackend && !loginForm.hidden && !verifyToken && !resetToken) {
+    if (lineResult === 'name') {
+      loginForm.hidden = true;
+      const form = document.getElementById('nameForm');
+      form.hidden = false;
+      form.elements.nickname.focus();
+      document.getElementById('changeAccount').onclick = () => window.focusFlowAuth.signOut();
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const button = form.querySelector('[type=submit]');
+        const status = document.getElementById('nameStatus');
+        const name = form.elements.nickname.value.trim();
+        if (!name || [...name].length > 24) { status.textContent = '請輸入 1 至 24 字的暱稱。'; return; }
+        button.disabled = true;
+        try {
+          await authAction('line/name', {name});
+          const next = new URL(params.get('next') || '/index.html?line=welcome', location.origin);
+          location.replace(next.origin === location.origin && ['/index.html','/learn.html','/line-questions.html'].includes(next.pathname)
+            ? next.href : '/index.html?line=welcome');
+        } catch (error) { status.textContent = error.message; button.disabled = false; }
+      };
+    } else {
+      quick.hidden = false;
+      const {email,password} = loginForm.elements;
+      const choices = quick.querySelectorAll('[data-account]');
+      function updateChoice() {
+        const chosen = [...choices].find(b => email.value.trim().toLowerCase() === b.dataset.account + '@test.com');
+        choices.forEach(b => b.setAttribute('aria-pressed', String(b === chosen)));
+        document.getElementById('loginHint').textContent = chosen ? '已選擇' + chosen.textContent + '測試帳號，請輸入密碼。' : '使用 FocusFlow 帳號登入。';
+      }
+      email.addEventListener('input', updateChoice);
+      choices.forEach(b => b.onclick = () => {
+        if (loginSubmit.disabled) return;
+        const target = b.dataset.account + '@test.com';
+        if (email.value && email.value.trim().toLowerCase() !== target) password.value = '';
+        email.value = target;
+        loginStatus.hidden = true;
+        updateChoice();
+        if (password.value) loginForm.requestSubmit();
+        else password.focus();
       });
     }
   }

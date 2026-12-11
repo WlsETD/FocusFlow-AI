@@ -103,7 +103,7 @@ test('LINE sign-in creates a separate student even when an email account links t
   assert.match(rejected.headers.get('location'), /line=failed$/);
   assert.equal(exchanges, 0);
   const first = await call(callback, state);
-  assert.equal(first.headers.get('location'), '/index.html?line=welcome');
+  assert.equal(first.headers.get('location'), '/login-page/index.html?line=name');
   const session = cookie(first, 'focusflow_session');
   const user = (await (await call('/api/v1/auth/me', session)).json()).data;
   assert.equal(user.role, 'student');
@@ -114,6 +114,19 @@ test('LINE sign-in creates a separate student even when an email account links t
   const body = { email: 'student@test.com', password: 'student-for-line-test' };
   const emailUser = (await (await call('/api/v1/auth/login', null, body)).json()).data;
   assert.notEqual(emailUser.id, user.id);
+
+  const namePath = line + '/name';
+  assert.equal((await call(namePath, null, { name: '小安' })).status, 401);
+  assert.match((await call('/index.html', session)).headers.get('location'), /line=name/);
+  await db.query("UPDATE users SET display_name='LINE 學生 27f0fbb5' WHERE id=$1", [user.id]);
+  assert.match((await call('/learn.html', session)).headers.get('location'), /line=name/);
+  for (const name of ['  ', '字'.repeat(25), '\u200b', 'LINE 學生 27f0fbb5']) {
+    assert.equal((await call(namePath, session, {name})).status, 400);
+  }
+  assert.equal((await call(namePath, session, {name: ' 小安 '})).status, 200);
+  assert.equal((await call(namePath, session, {name: '小華'})).status, 403);
+  assert.equal((await call('/index.html', session)).status, 200);
+  assert.equal((await (await call('/api/v1/auth/me', session)).json()).data.name, '小安');
 
   const testPath = '/api/v1/admin/line-webhook-test';
   assert.equal((await call(testPath, session, {})).status, 403);
@@ -187,6 +200,7 @@ test('LINE sign-in creates a separate student even when an email account links t
   const email = body.email;
   const signIn = await call('/api/v1/auth/login', null, { email, password: body.password });
   const secondSession = cookie(signIn, 'focusflow_session');
+  assert.equal((await call(namePath, secondSession, {name:'測試'})).status, 403);
   assert.equal((await (await call(line + '/connect', secondSession)).json()).data.linked, false);
   assert.equal((await call('/line-questions.html', secondSession)).status, 200);
   const connect = await call(line + '/connect', secondSession, {});
@@ -205,7 +219,7 @@ test('LINE sign-in creates a separate student even when an email account links t
   async function signInLine() {
     const [path, state] = await begin();
     const result = await call(path, state);
-    assert.equal(result.headers.get('location'), '/index.html?line=welcome');
+    assert.equal(result.headers.get('location'), '/login-page/index.html?line=name');
     return (await (await call('/api/v1/auth/me', cookie(result, 'focusflow_session'))).json()).data;
   }
   const independent = await signInLine();

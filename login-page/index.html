@@ -353,28 +353,28 @@
     color: #174d2a;
     font-weight: 600;
   }
-  .quick {position:absolute;inset:auto 0 0;z-index:1;color:white;padding:52px 7% 7%;
-    background:linear-gradient(transparent,rgba(37,11,70,.76));}
-  .quick h2 {font-size:clamp(17px,2.9cqh,24px);font-weight:650;letter-spacing:.05em;margin-bottom:14px}
-  .quick-row {display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,1cqw,14px)}
-  .quick button {display:flex;justify-content:center;align-items:center;gap:7px;min-height:48px;
-    border-radius:11px;border:1px solid #ffffff9e;background:#35145e85;color:white;
-    font:600 clamp(14px,1.6cqw,17px) system-ui;cursor:pointer;backdrop-filter:blur(10px);transition:background .18s,color .18s}
-  .quick svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+  .quick {position:absolute;right:7%;bottom:calc(6 * var(--u));z-index:3}
+  .quick-row {display:flex;gap:clamp(8px,1.1cqw,16px)}
+  .quick button {display:grid;place-items:center;width:clamp(44px,6.6cqh,54px);aspect-ratio:1;
+    border-radius:50%;border:1.5px solid #ffffffd9;background:#35145e8c;color:white;
+    cursor:pointer;backdrop-filter:blur(8px);transition:background .18s,color .18s}
+  .quick svg {width:55%;height:55%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
   .quick button:is(:hover,:focus-visible,[aria-pressed=true]) {background:white;color:var(--violet-800)}
   .quick button:focus-visible {outline:3px solid #ffd497;outline-offset:3px}
-  .card.is-register .quick,.card:not(.is-register) .quick:not([hidden]) ~ .art-caption {display:none}
+  .card.is-register .quick {display:none}
+  .quick:not([hidden]) ~ .art-caption .nav button {width:clamp(44px,6.6cqh,54px);height:clamp(44px,6.6cqh,54px)}
+  .quick:not([hidden]) ~ .art-caption .nav {gap:10px}
+  @container (max-width:740px) {
+    .card:not(.is-register) .quick:not([hidden]) ~ .art-caption {display:none}
+    .quick {right:50%;transform:translateX(50%)}
+  }
   #nameStatus {color:#922843;margin-top:12px}
   #nameForm .tagline {line-height:1.7;margin-bottom:20px}
   @media(max-width:760px),(max-aspect-ratio:1/1) {
-    .quick {padding:8px 5% 12px}
-    .quick h2 {font-size:16px;margin-bottom:7px}
-    .quick button {min-height:44px;gap:4px}
-    .quick svg {width:17px;height:17px}
-    .card:has(.quick:not([hidden])):not(.is-register) .art {height:max(20%,96px)}
-    .card:has(.quick:not([hidden])):not(.is-register) .panel-login {top:calc(max(20%,96px) + var(--pad))}
+    .card:not(.is-register) .quick:not([hidden]) ~ .art-caption {display:none}
+    .quick {right:50%;transform:translateX(50%);bottom:12%}
+    .quick-row {gap:18px}
   }
-  @container(max-width:340px){.quick svg{display:none}}
 </style>
 <script>
   function handleSkippedTransition(event) {
@@ -493,11 +493,10 @@
       <div class="art-img moon"></div>
       <div class="art-img sunset"></div>
       <section class="quick" id="quick" aria-label="快速登入" hidden>
-        <h2>快速登入</h2>
         <div class="quick-row">
-          <button type="button" data-account="teacher"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H11M8 4v4m5 1h4M2 21v-2a4 4 0 0 1 4-4h3l5-4"/><circle cx="6" cy="11" r="2.5"/></svg>教師</button>
-          <button type="button" data-account="student"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v7"/></svg>學生</button>
-          <button type="button" data-account="admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5"/></svg>管理員</button>
+          <button type="button" data-account="teacher" data-label="教師" aria-label="教師快速登入" title="教師快速登入"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6V3h18v13h-9M11 7h7M2 21v-2a4 4 0 0 1 4-4h3l6-5M10 16v5"/><circle cx="6" cy="11" r="2.5"/></svg></button>
+          <button type="button" data-account="student" data-label="學生" aria-label="學生快速登入" title="學生快速登入"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v7"/></svg></button>
+          <button type="button" data-account="admin" data-label="管理員" aria-label="管理員快速登入" title="管理員快速登入"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5"/></svg></button>
         </div>
       </section>
       <div class="art-caption">
@@ -716,7 +715,7 @@
       function updateChoice() {
         const chosen = [...choices].find(b => email.value.trim().toLowerCase() === b.dataset.account + '@test.com');
         choices.forEach(b => b.setAttribute('aria-pressed', String(b === chosen)));
-        document.getElementById('loginHint').textContent = chosen ? '已選擇' + chosen.textContent + '測試帳號，請輸入密碼。' : '使用 FocusFlow 帳號登入。';
+        document.getElementById('loginHint').textContent = chosen ? '已選擇' + chosen.dataset.label + '測試帳號，請輸入密碼。' : '使用 FocusFlow 帳號登入。';
       }
       email.addEventListener('input', updateChoice);
       choices.forEach(b => b.onclick = () => {

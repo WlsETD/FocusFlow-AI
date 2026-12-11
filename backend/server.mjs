@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import nodemailer from 'nodemailer';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { open, readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -359,7 +359,18 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
         });
         if (!reply.ok) return failure(res, 502, 'LINE_TEST_FAILED', 'LINE 無法執行測試。');
         const result = await reply.json();
+        let localStatus;
+        if (result.statusCode === 401) {
+          const body = JSON.stringify({ events: [] });
+          const signature = createHmac('sha256', botSettings.secret).update(body).digest('base64');
+          const check = await botFetcher(botSettings.origin + webhookPath, {
+            method: 'POST', body, redirect: 'error', signal: AbortSignal.timeout(6000),
+            headers: { 'Content-Type': 'application/json', 'X-Line-Signature': signature },
+          });
+          localStatus = check.status;
+        }
         return respond(res, 200, { data: {
+          localStatus,
           success: result.success === true && result.statusCode === 200,
           statusCode: Number.isInteger(result.statusCode) ? result.statusCode : null,
         } });

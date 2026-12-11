@@ -41,8 +41,15 @@ test('LINE sign-in creates a separate student even when an email account links t
   };
   const botSettings = { loginChannelId: settings.channelId, origin: 'https://focusflow.example', secret: 'bot-test-secret', token: 'bot-test-token' };
   const replies = [];
+  let rejectProbe = false;
   const botFetcher = async (url, options) => {
+    if (url === botSettings.origin + '/api/v1/line/webhook') {
+      assert.equal(options.headers['X-Line-Signature'], createHmac('sha256', botSettings.secret).update(options.body).digest('base64'));
+      assert.deepEqual(JSON.parse(options.body), { events: [] });
+      return new Response(null, { status: 200 });
+    }
     if (url.endsWith('/webhook/test')) {
+      if (rejectProbe) return Response.json({ success: false, statusCode: 401 });
       assert.equal(options.method, 'POST');
       assert.equal(JSON.parse(options.body).endpoint, botSettings.origin + '/api/v1/line/webhook');
       return Response.json({ success: true, statusCode: 200, detail: 'private' });
@@ -113,6 +120,10 @@ test('LINE sign-in creates a separate student even when an email account links t
   const adminLogin = await call('/api/v1/auth/login', null, { email: 'admin@test.com', password: 'admin-for-line-test' });
   const probe = await call(testPath, cookie(adminLogin, 'focusflow_session'), { endpoint: 'https://example.org' });
   assert.deepEqual((await probe.json()).data, { success: true, statusCode: 200 });
+
+  rejectProbe = true;
+  const failedProbe = await call(testPath, cookie(adminLogin, 'focusflow_session'), {});
+  assert.deepEqual((await failedProbe.json()).data, { success: false, statusCode: 401, localStatus: 200 });
 
   const [repeat, repeatState] = await begin();
   const direct = await call(repeat, repeatState);

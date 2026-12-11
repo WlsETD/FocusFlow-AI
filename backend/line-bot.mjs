@@ -10,6 +10,30 @@ export function readBotSettings(origin, env = process.env) {
   return { origin, loginChannelId, secret, token };
 }
 
+export function createBotStatus(settings, fetcher) {
+  let cached, until = 0;
+  async function get(path) {
+    const response = await fetcher('https://api.line.me/v2/bot/' + path, {
+      headers: { Authorization: 'Bearer ' + settings.token },
+      redirect: 'error', signal: AbortSignal.timeout(4500),
+    });
+    if (!response.ok) throw new Error('LINE configuration unavailable');
+    return response.json();
+  }
+  return async () => {
+    if (!settings) return { state: 'missing' };
+    if (Date.now() < until) return cached;
+    until = Date.now() + 30000;
+    cached = Promise.all([get('info'), get('channel/webhook/endpoint')]).then(([info, hook]) => {
+      if (!/^@[a-z0-9._-]+$/i.test(info.basicId)) return { state: 'invalid' };
+      const state = !hook.endpoint ? 'unset' : hook.endpoint !== settings.origin + webhookPath
+        ? 'different' : hook.active ? 'ready' : 'inactive';
+      return { state, id: info.basicId, name: info.displayName };
+    }).catch(() => ({ state: 'unavailable' }));
+    return cached;
+  };
+}
+
 async function readWebhook(req) {
   const chunks = [];
   let size = 0;
@@ -39,6 +63,9 @@ async function searchReply(db, origin, user, text, aiClient) {
   const userId = user.id;
   const keyword = text.replace(/^(?:搜尋|找)\s+/, '').replace(/[？?。]+$/, '').trim();
   if (keyword.length < 2 || keyword.length > 80) return '請輸入 2 至 80 字的教材關鍵字，或輸入「課程」查看課程。';
+  const terms = [...new Set([keyword, ...(keyword.toLowerCase().match(/[a-z0-9_+#]{2,}|[一-鿿]{2,}/g) || [])
+    .map(term => term.replace(/^(請問|什麼是|如何使用)|(?:是什麼|怎麼用|的用法|如何使用)$/g, ''))
+    .filter(term => term.length >= 2)])].slice(0, 8);
   const { rows } = await db.query(`
     WITH readable AS (
       SELECT c.slug, c.title AS course_title, l.payload->>'title' AS lesson_title, l.segments,
@@ -51,14 +78,14 @@ async function searchReply(db, origin, user, text, aiClient) {
     SELECT r.slug, r.course_title, r.lesson_title, r.episode,
            segment->>0 AS seconds, left(segment->>2, 180) AS excerpt
     FROM readable r CROSS JOIN LATERAL jsonb_array_elements(r.segments) WITH ORDINALITY s(segment, position)
-    WHERE strpos(lower(segment->>2), lower($2)) > 0
+    WHERE EXISTS (SELECT 1 FROM unnest($2::text[]) term WHERE strpos(lower(segment->>2), lower(term)) > 0)
       AND jsonb_typeof(segment->0) = 'number'
     ORDER BY r.slug, r.episode, s.position
     LIMIT 3
-  `, [userId, keyword]);
+  `, [userId, terms]);
   if (!rows.length) return '在你可學習的課程中找不到相關逐字稿。可以試試更短的關鍵字，或輸入「課程」。';
   if (aiClient) {
-    const answer = await answerCourseQuestion(db, user, rows[0].slug, text, aiClient);
+    const answer = await answerCourseQuestion(db, user, rows[0].slug, text, aiClient, terms);
     if (answer.status === 200 && answer.data.citations.length) {
       const links = answer.data.citations.slice(0, 3).map(citation => {
         const query = new URLSearchParams({ course: rows[0].slug, episode: String(citation.episode), t: String(citation.seconds) });
@@ -89,7 +116,17 @@ async function replyFor(db, settings, event, aiClient) {
   `, [settings.loginChannelId, event.source.userId]);
   const user = result.rows[0];
   if (!user) return '請先用 LINE 登入 FocusFlow，或在 Email 學生帳號內連結 LINE。\n' + settings.origin + '/login-page/';
-  return lineQuestionReply(db, settings.origin, user, event.message.text.trim(), aiClient);
+  const text = event.message.text.trim();
+  const identity = [settings.loginChannelId, event.source.userId, user.id];
+  if (text.replace(/\s/g, '').toUpperCase() === '啟用AI問答') {
+    if (!aiClient) return 'AI 問答尚未設定，請聯絡管理員。';
+    await db.query(`INSERT INTO line_chat_activation(channel_id,subject,user_id) VALUES($1,$2,$3)
+      ON CONFLICT(channel_id,subject) DO UPDATE SET user_id=EXCLUDED.user_id, activated_at=now()`, identity);
+    return '已啟用 LINE AI 問答！請直接在這裡輸入教材關鍵字，例如「Python」或「變數」，也可以傳送「課程」查看清單。';
+  }
+  const active = await db.query('SELECT 1 FROM line_chat_activation WHERE channel_id=$1 AND subject=$2 AND user_id=$3', identity);
+  if (!active.rows.length) return '請傳送「啟用 AI 問答」，開始在這裡詢問課程內容。';
+  return lineQuestionReply(db, settings.origin, user, text, aiClient);
 }
 
 export async function lineQuestionReply(db, origin, user, text, aiClient) {
@@ -122,6 +159,10 @@ export async function handleLineWebhook(req, db, settings, fetcher, aiClient = n
   if (!Array.isArray(payload?.events)) return 400;
 
   for (const event of payload.events) {
+    if (event?.type === 'unfollow' && event.mode === 'active' && event.source?.type === 'user' && Number.isSafeInteger(event.timestamp)) {
+      await db.query('DELETE FROM line_chat_activation WHERE channel_id=$1 AND subject=$2 AND activated_at <= to_timestamp($3::double precision / 1000)', [settings.loginChannelId, event.source.userId, event.timestamp]);
+      continue;
+    }
     if (event?.type !== 'message' || event.mode !== 'active' || event.source?.type !== 'user'
         || !/^U[a-f0-9]{32}$/.test(event.source.userId || '') || event.message?.type !== 'text'
         || typeof event.message.text !== 'string' || typeof event.replyToken !== 'string'

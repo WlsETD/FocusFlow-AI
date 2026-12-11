@@ -3,104 +3,107 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LINE 問答 · FocusFlow AI</title>
+  <title>LINE AI 問答 · FocusFlow AI</title>
   <link rel="stylesheet" href="/site-font.css">
   <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; background: #f5f0fa; color: #261739; font-family: system-ui, sans-serif; }
-    main { width: min(100%, 740px); margin-inline: auto; padding: clamp(16px, 5vw, 48px) clamp(12px, 4vw, 24px); }
-    a { color: #582b91; }
-    main > a { display: inline-flex; align-items: center; min-height: 44px; }
-    section { margin-top: 20px; padding: clamp(22px, 5vw, 40px); background: white; border: 1px solid #e3d5f1; border-radius: 16px; }
-    h1 { margin: 0 0 20px; font-size: clamp(26px, 6vw, 36px); }
-    label { display: block; font-weight: 700; margin-bottom: 8px; }
-    textarea { width: 100%; padding: 12px; border: 1px solid #bfaace; border-radius: 8px; font: inherit; resize: vertical; }
-    button { margin-top: 12px; min-height: 44px; border: 0; border-radius: 8px; padding: 10px 20px; background: #582b91; color: white; font: inherit; font-weight: 700; cursor: pointer; }
-    button:disabled { opacity: .55; cursor: default; }
-    #answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
-    #status { color: #583775; }
-    @media (max-width: 480px) {
-      section { margin-top: 8px; padding: 18px 16px; border-radius: 12px; }
-      h1 { margin-bottom: 12px; }
-      textarea { font-size: 16px; }
-      form button { width: 100%; }
-    }
-    :focus-visible { outline: 3px solid #9f67dc; outline-offset: 4px; }
+    * {box-sizing:border-box}
+    [hidden] {display:none!important}
+    body {margin:0;background:#f5f0fa;color:#261739;font:16px/1.65 system-ui,sans-serif}
+    main {width:min(100%,700px);margin:auto;padding:clamp(16px,5vw,48px) 16px}
+    a {color:#582b91;text-underline-offset:4px}
+    main>a,button,.action {display:inline-flex;align-items:center;justify-content:center;min-height:46px}
+    section {margin-top:12px;padding:clamp(20px,5vw,40px);background:white;border:1px solid #e3d5f1;border-radius:18px}
+    h1 {margin:0;font-size:clamp(27px,5vw,36px);letter-spacing:-.03em}
+    h2 {font-size:18px;margin:0}
+    p {margin:5px 0 0;color:#60546e;overflow-wrap:anywhere}
+    ol {padding:0;list-style:none;margin:24px 0 0}
+    li {border-top:1px solid #ede6f5;padding:20px 0;display:grid;grid-template-columns:32px 1fr;gap:14px}
+    .step {display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:#572596;background:#f1e9fc;font-weight:700}
+    .done {color:#00613c;background:#def8e9}
+    .action,button {background:#582b91;color:white;border:none;font:inherit;font-weight:650;padding:10px 18px;border-radius:9px;text-decoration:none;margin-top:14px;cursor:pointer}
+    .action {background:#007e45}
+    .action:hover,button:hover {filter:brightness(.9)}
+    #refresh {background:none;color:#582b91;text-decoration:underline;text-underline-offset:4px;margin:0;padding:0 4px}
+    #notice {color:#813d19}
+    #notice:empty {display:none}
+    :focus-visible {outline:3px solid #9964cc;outline-offset:4px}
+    @media(max-width:460px){li{gap:10px}.action,form button{width:100%}}
   </style>
 </head>
 <body>
-  <main>
-    <a href="/index.html">← 返回課程</a>
-    <section aria-labelledby="title">
-      <h1 id="title">LINE 問答</h1>
-      <p id="status" role="status">正在確認 LINE 連結狀態…</p>
-      <form id="connect" method="post" action="/api/v1/auth/line/connect" hidden>
-        <button type="submit">點擊我串接</button>
-      </form>
-      <form id="question" hidden>
-        <label for="message">你的問題</label>
-        <textarea id="message" rows="4" maxlength="480" required placeholder="例如：變數"></textarea>
-        <button type="submit">送出問題</button>
-      </form>
-      <div id="answer" aria-live="polite"></div>
-    </section>
-  </main>
-  <script>
-    const status = document.querySelector('#status');
-    const connect = document.querySelector('#connect');
-    const form = document.querySelector('#question');
-    const output = document.querySelector('#answer');
-    const result = new URLSearchParams(location.search).get('line');
-    const messages = {
-      linked: 'LINE 已連結。',
-      conflict: '這個 LINE 帳號或 FocusFlow 帳號已與其他帳號連結。',
-      cancelled: '已取消連結 LINE。',
-      failed: 'LINE 連結未完成，請再試一次。',
-    };
-
-    async function loadConnection() {
-      try {
-        const response = await fetch('/api/v1/auth/line/connect');
-        if (!response.ok) throw new Error();
-        const { data } = await response.json();
-        status.textContent = messages[result] || (data.linked ? 'LINE 已連結。' : data.enabled ? '連結後，LINE 官方帳號會使用這個 Email 帳號的課程。用 LINE 登入網站時仍會進入獨立帳號。' : 'LINE 登入服務尚未設定。');
-        connect.hidden = data.linked;
-        connect.querySelector('button').disabled = !data.enabled;
-        form.hidden = !data.linked;
-      } catch {
-        status.textContent = '目前無法確認 LINE 連結狀態，請稍後再試。';
-      }
-    }
-
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      const question = document.querySelector('#message').value.trim();
-      if (!question) return;
-      const button = form.querySelector('button');
-      button.disabled = true;
-      output.textContent = '正在查詢教材…';
-      try {
-        const response = await fetch('/api/v1/student/line-question', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || '查詢失敗。');
-        output.replaceChildren(...result.data.answer.split('\n').map(line => {
-          if (!line.startsWith(location.origin + '/learn.html?') && line !== location.origin + '/index.html') {
-            return document.createTextNode(line + '\n');
-          }
-          const link = document.createElement('a');
-          link.href = line;
-          link.textContent = line.endsWith('/index.html') ? '查看全部課程' : '開啟教材片段';
-          return link;
-        }).flatMap(node => node.nodeType === Node.TEXT_NODE ? [node] : [node, document.createTextNode('\n')]));
-      } catch (error) {
-        output.textContent = error.message;
-      } finally {
-        button.disabled = false;
-      }
-    });
-    loadConnection();
-  </script>
+<main>
+  <a href="/index.html">← 返回課程</a>
+  <section>
+    <h1>LINE AI 問答</h1>
+    <p>在 LINE 聊天室提問，AI 會根據你能看的課程回答，並附上影片時間點。</p>
+    <p id="notice" role="status">正在確認官方帳號…</p>
+    <ol id="steps" hidden>
+      <li><span class="step" id="identity">1</span><div>
+        <h2>連結 LINE 身分</h2>
+        <p id="account"></p>
+        <form id="connect" method="post" action="/api/v1/auth/line/connect" hidden>
+          <button>連結我的 LINE</button>
+        </form>
+      </div></li>
+      <li><span class="step" id="friend">2</span><div>
+        <h2>加入官方帳號</h2>
+        <p id="name"></p>
+        <a class="action" id="add" target="_blank" rel="noopener noreferrer" hidden>加入 LINE 好友 ↗</a>
+      </div></li>
+      <li><span class="step" id="chat">3</span><div>
+        <h2 id="title">在 LINE 啟用 AI 問答</h2>
+        <p id="guide"></p>
+        <a class="action" id="open" target="_blank" rel="noopener noreferrer" hidden></a>
+      </div></li>
+    </ol>
+    <button id="refresh" type="button">重新確認狀態</button>
+  </section>
+</main>
+<script>
+  const el = id => document.getElementById(id);
+  const result = new URLSearchParams(location.search).get('line');
+  function mark(id, done, n) {
+    el(id).textContent = done ? '✓' : n;
+    el(id).classList.toggle('done', done);
+  }
+  async function load() {
+    if (el('refresh').disabled) return;
+    el('refresh').disabled = true;
+    try {
+      const res = await fetch('/api/v1/auth/line/connect', {cache:'no-store'});
+      if (res.status === 401) return location.replace('/login-page/index.html');
+      if (!res.ok) throw new Error();
+      const {data:d} = await res.json();
+      const bot = d.bot;
+      const ready = bot.state === 'ready' && d.ai;
+      const active = ready && d.active && !d.emailPriority;
+      el('steps').hidden = false;
+      mark('identity', d.linked, 1);
+      mark('friend', active, 2);
+      mark('chat', active, 3);
+      el('notice').textContent = d.linked ? '' : ({conflict:'這個 LINE 已連結其他 Email 帳號。', cancelled:'已取消連結。', failed:'連結失敗，請再試一次。'})[result] || '';
+      el('account').textContent = d.emailPriority ? '此 LINE 已連結 Email 帳號，聊天室會使用該帳號的課程。請用 Email 登入查看啟用狀態。' :
+        d.linked ? '已確認你的 LINE 身分。' : d.enabled ? '連結後，聊天室會使用這個 Email 帳號的課程。兩個登入帳號仍各自獨立。' : '目前無法連結 LINE，請聯絡管理員。';
+      el('connect').hidden = d.linked || !d.enabled;
+      el('name').textContent = bot.id ? bot.name + '（' + bot.id + '）' + (active ? '' : '。已是好友可直接前往下一步。') : '目前無法取得官方帳號，請稍後重試。';
+      const id = encodeURIComponent(bot.id || '');
+      el('add').hidden = !id || active;
+      el('add').href = 'https://line.me/R/ti/p/' + id;
+      el('title').textContent = active ? 'LINE AI 問答已啟用' : '在 LINE 啟用 AI 問答';
+      el('guide').textContent = !ready ? '官方帳號暫時無法提供 AI 問答，請聯絡管理員確認 Webhook 和 AI 設定。' :
+        !d.linked ? '請先完成 LINE 身分連結。' : active ? '在聊天室輸入「課程」查看清單，或試著問「Python 是什麼？」' :
+        '開啟聊天室，送出「啟用 AI 問答」。收到確認回覆後，就能直接在 LINE 提問。';
+      el('open').hidden = !ready || !d.linked;
+      el('open').href = 'https://line.me/R/oaMessage/' + id + (active ? '' : '/?' + encodeURIComponent('啟用 AI 問答'));
+      el('open').textContent = active ? '開啟 LINE 聊天室 ↗' : '前往 LINE 啟用 ↗';
+    } catch {
+      el('steps').hidden = true;
+      el('notice').textContent = '無法確認連結狀態，請用學生帳號登入後再試。';
+    } finally { el('refresh').disabled = false; }
+  }
+  el('refresh').onclick = load;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  load();
+</script>
 </body>
 </html>

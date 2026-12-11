@@ -5,7 +5,7 @@ import { open, readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createPool } from './database.mjs';
-import { handleLineWebhook, lineQuestionReply, readBotSettings, webhookPath } from './line-bot.mjs';
+import { handleLineWebhook, createBotStatus, readBotSettings, webhookPath } from './line-bot.mjs';
 import { practiceApi, practicePath } from './practice-api.mjs';
 import { answerCourseQuestion, openAIClient } from './openai-qa.mjs';
 import { createLineLogin, lineAuthPath, lineQuestionsPage, readLineSettings } from './line-login.mjs';
@@ -162,6 +162,7 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
   }
   const secure = new URL(origin).protocol === 'https:';
   const lineLogin = createLineLogin({ db, settings: lineSettings, secure, fetcher: lineFetcher });
+  const botStatus = createBotStatus(botSettings, botFetcher);
   const limits = new Map();
   let nextSweep = 0;
   let activeChecks = 0;
@@ -228,36 +229,34 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
     if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin !== origin) {
       return failure(res, 403, 'INVALID_ORIGIN', '請從 FocusFlow 網頁送出這個請求。');
     }
-    if (pathname === lineAuthPath + '/connect' || pathname === '/api/v1/student/line-question') {
+    if (pathname === lineAuthPath + '/connect') {
       const user = await currentUser(db, req);
       if (!user) return failure(res, 401, 'UNAUTHENTICATED', '請先登入。');
       if (user.role !== 'student') return failure(res, 403, 'FORBIDDEN', '請使用學生帳號。');
 
-      const connected = lineSettings && await db.query(
-        `SELECT 1 FROM line_identities WHERE channel_id=$1 AND user_id=$2
-         UNION ALL SELECT 1 FROM users WHERE line_channel=$1 AND id=$2`, [lineSettings.channelId, user.id],
-      );
-      const linked = Boolean(connected?.rows.length);
-      if (pathname.endsWith('/connect') && req.method === 'GET') {
-        return respond(res, 200, { data: { enabled: lineLogin.enabled, linked } });
+      const connected = lineSettings && await db.query(`
+        WITH identity AS (
+          SELECT subject FROM line_identities WHERE channel_id=$1 AND user_id=$2
+          UNION ALL SELECT line_subject FROM users WHERE line_channel=$1 AND id=$2
+        )
+        SELECT EXISTS(SELECT 1 FROM line_chat_activation WHERE channel_id=$1 AND subject=i.subject AND user_id=$2) AS active,
+               EXISTS(SELECT 1 FROM line_identities WHERE channel_id=$1 AND subject=i.subject AND user_id<>$2) AS email_priority
+        FROM identity i`, [lineSettings.channelId, user.id]);
+      const link = connected?.rows[0];
+      const linked = Boolean(link);
+      if (req.method === 'GET') {
+        return respond(res, 200, { data: { enabled: lineLogin.enabled, linked, active: Boolean(link?.active),
+          emailPriority: Boolean(link?.email_priority), bot: await botStatus(), ai: Boolean(aiClient) } });
       }
       if (req.method !== 'POST') return failure(res, 405, 'METHOD_NOT_ALLOWED', '不支援這項操作。');
       if (!admitLogin('student-line:' + user.id)) {
         return failure(res, 429, 'TOO_MANY_ATTEMPTS', '操作過於頻繁，請稍後再試。');
       }
-      if (pathname.endsWith('/connect')) {
-        if (!lineLogin.enabled || linked || !user.email) {
-          res.writeHead(303, { Location: lineQuestionsPage + '?line=' + (linked ? 'linked' : 'unavailable') });
-          return res.end();
-        }
-        return lineLogin.start(req, res, user);
+      if (!lineLogin.enabled || linked || !user.email) {
+        res.writeHead(303, { Location: lineQuestionsPage + '?line=' + (linked ? 'linked' : 'unavailable') });
+        return res.end();
       }
-      if (!linked) return failure(res, 403, 'LINE_NOT_LINKED', '請先連結 LINE。');
-      const body = await readJson(req, 4096);
-      const question = typeof body?.question === 'string' ? body.question.trim() : '';
-      if (!question || question.length > 480) return failure(res, 400, 'INVALID_QUESTION', '請輸入 1 至 480 字的問題。');
-      const answer = await lineQuestionReply(db, origin, user, question, aiClient);
-      return respond(res, 200, { data: { answer } });
+      return lineLogin.start(req, res, user);
     }
     if (req.method === 'GET' && pathname === lineAuthPath + '/status') {
       return respond(res, 200, { data: { enabled: lineLogin.enabled, pending: false } });

@@ -42,6 +42,8 @@ test('LINE sign-in creates a separate student even when an email account links t
   const botSettings = { loginChannelId: settings.channelId, origin: 'https://focusflow.example', secret: 'bot-test-secret', token: 'bot-test-token' };
   const replies = [];
   const botFetcher = async (url, options) => {
+    if (url.endsWith('/bot/info')) return Response.json({ basicId: '@testbot', displayName: 'Test' });
+    if (url.endsWith('/webhook/endpoint')) return Response.json({ active: true, endpoint: botSettings.origin + '/api/v1/line/webhook' });
     assert.equal(url, 'https://api.line.me/v2/bot/message/reply');
     assert.equal(options.headers.Authorization, 'Bearer bot-test-token');
     replies.push(JSON.parse(options.body).messages[0].text);
@@ -125,13 +127,22 @@ test('LINE sign-in creates a separate student even when an email account links t
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Line-Signature': signature }, body,
     });
   }
+  const status = async session => (await (await call(line + '/connect', session)).json()).data;
+  assert.equal((await status(session)).bot.state, 'ready');
+  await webhook('before', true, 'Python');
+  assert.match(replies.pop(), /請傳送/);
+  await webhook('fake', false, '啟用 AI 問答');
+  assert.equal((await status(session)).active, false);
+  await webhook('activate', true, '啟用 AI 問答');
+  assert.match(replies.pop(), /已啟用/);
+  assert.equal((await status(session)).active, true);
   assert.equal((await webhook('event-1', false)).status, 401);
-  assert.equal((await db.query('SELECT event_id FROM line_bot_events')).rows.length, 0);
+  assert.equal((await db.query('SELECT event_id FROM line_bot_events')).rows.length, 2);
   assert.equal((await webhook('event-1')).status, 200);
   assert.equal((await webhook('event-1')).status, 200);
   assert.equal(replies.length, 1);
   assert.match(replies[0], /LINE 測試課程/);
-  assert.equal((await webhook('event-search', true, '變數')).status, 200);
+  assert.equal((await webhook('event-search', true, '變數是什麼？')).status, 200);
   assert.match(replies.at(-1), /變數可以用來儲存資料/);
   assert.equal(aiRequests.length, 1);
   assert.match(replies.at(-1), /episode=1&t=65/);
@@ -150,7 +161,6 @@ test('LINE sign-in creates a separate student even when an email account links t
   const secondSession = cookie(signIn, 'focusflow_session');
   assert.equal((await (await call(line + '/connect', secondSession)).json()).data.linked, false);
   assert.equal((await call('/line-questions.html', secondSession)).status, 200);
-  assert.equal((await call('/api/v1/student/line-question', secondSession, { question: '課程' })).status, 403);
   const connect = await call(line + '/connect', secondSession, {});
   assert.equal(connect.status, 303);
   authorized = new URL(connect.headers.get('location'));
@@ -159,9 +169,10 @@ test('LINE sign-in creates a separate student even when an email account links t
   const completed = await call(bindingCallback, secondSession + '; ' + bindingCookie);
   assert.equal(completed.headers.get('location'), '/line-questions.html?line=linked');
   assert.equal((await (await call(line + '/connect', secondSession)).json()).data.linked, true);
-  const answer = await call('/api/v1/student/line-question', secondSession, { question: '課程' });
-  assert.equal(answer.status, 200);
-  assert.match((await answer.json()).data.answer, /目前沒有可學習的課程/);
+  assert.equal((await status(secondSession)).active, false);
+  await webhook('activate-email', true, '啟用AI問答');
+  assert.equal((await status(secondSession)).active, true);
+  assert.doesNotMatch(await (await call('/line-questions.html', secondSession)).text(), /<textarea/);
 
   async function signInLine() {
     const [path, state] = await begin();

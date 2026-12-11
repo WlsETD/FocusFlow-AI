@@ -16,9 +16,9 @@
 1. 在同一個 LINE Provider 底下連接 LINE Login Channel 與官方帳號的 Messaging API Channel，讓兩個 Channel 使用相同的使用者識別碼。
 2. 在伺服器的 `.env` 設定 Messaging API 的 `LINE_BOT_CHANNEL_SECRET` 和 `LINE_BOT_CHANNEL_ACCESS_TOKEN`。保留既有的 LINE Login 設定。
 3. 執行 `npm run db:migrate`、重啟服務。在 Messaging API 設定將 webhook 指向 FocusFlow 公開 HTTPS 網址的 `/api/v1/line/webhook`，執行 Verify 並啟用 webhook。
-4. 用 LINE 登入，或在 Email 學生帳號內連結 LINE。加入官方帳號好友後傳送「課程」。若兩種帳號都存在，官方帳號優先查詢主動連結的 Email 帳號，網站則使用目前登入的帳號。
+4. 用 LINE 登入，或在 Email 學生帳號內連結 LINE。加入官方帳號好友後，傳送「啟用 AI 問答」，收到確認後再傳送「課程」。若兩種帳號都存在，官方帳號優先查詢主動連結的 Email 帳號，網站則使用目前登入的帳號。
 
-此階段支援一對一聊天室、原始請求驗簽、事件去重及課程清單。事件先寫入資料庫再送出回覆，每個事件只嘗試回覆一次。學生可以輸入教材關鍵字，Bot 會從有修課資格的已發布課程搜尋逐字稿，附上可開啟指定時間點的連結。背景重送與生成式問答尚未啟用。
+此階段支援一對一聊天室、原始請求驗簽、事件去重及課程清單。事件先寫入資料庫再送出回覆，每個事件只嘗試回覆一次。學生可以輸入教材關鍵字，Bot 會從有修課資格的已發布課程搜尋逐字稿，附上可開啟指定時間點的連結。若設定 OpenAI，會依教材產生回答並附上影片連結。
 
 - [Messaging API webhook 驗簽](https://developers.line.biz/en/docs/messaging-api/verify-webhook-signature/)
 - [LINE 使用者識別碼與 Provider](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)

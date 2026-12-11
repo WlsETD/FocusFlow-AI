@@ -20,7 +20,7 @@ async function rankSemantically(client, question, fragments) {
   } catch { return []; }
 }
 
-export async function answerCourseQuestion(db, user, courseId, question, client) {
+export async function answerCourseQuestion(db, user, courseId, question, client, extraTerms = []) {
   if (user.role !== 'student') return { status: 403, message: '請使用學生帳號提問。' };
   if (typeof question !== 'string' || !question.trim() || question.length > 240) {
     return { status: 400, message: '請輸入 1 至 240 字的問題。' };
@@ -37,6 +37,7 @@ export async function answerCourseQuestion(db, user, courseId, question, client)
   if (!rows.length) return { status: 404, message: '找不到課程或沒有修課權限。' };
   if (!client) return { status: 503, message: 'AI 問答尚未設定 API 金鑰。' };
   const terms = [...new Set(question.normalize('NFKC').toLowerCase().match(/[a-z0-9_]{2,}|[\u4e00-\u9fff]{2,}/g) || [])];
+  terms.push(...extraTerms.filter(term => !terms.includes(term)));
   const fragments = [];
   for (const lesson of rows) {
     for (const segment of lesson.segments || []) {

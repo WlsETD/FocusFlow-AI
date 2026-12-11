@@ -13,7 +13,7 @@ test('LINE sign-in creates a separate student even when an email account links t
   };
   await migrate(client);
   await seed(client, {
-    SEED_STUDENT_PASSWORD: 'student-for-line-test', SEED_TEACHER_PASSWORD: 'teacher-for-line-test',
+    SEED_ADMIN_PASSWORD: 'admin-for-line-test', SEED_STUDENT_PASSWORD: 'student-for-line-test', SEED_TEACHER_PASSWORD: 'teacher-for-line-test',
   });
   const origin = 'http://focusflow.test';
   const settings = { channelId: '123456789', channelSecret: 'test-secret', callbackUrl: 'https://focusflow.example/api/v1/auth/line/callback' };
@@ -42,6 +42,11 @@ test('LINE sign-in creates a separate student even when an email account links t
   const botSettings = { loginChannelId: settings.channelId, origin: 'https://focusflow.example', secret: 'bot-test-secret', token: 'bot-test-token' };
   const replies = [];
   const botFetcher = async (url, options) => {
+    if (url.endsWith('/webhook/test')) {
+      assert.equal(options.method, 'POST');
+      assert.equal(JSON.parse(options.body).endpoint, botSettings.origin + '/api/v1/line/webhook');
+      return Response.json({ success: true, statusCode: 200, detail: 'private' });
+    }
     if (url.endsWith('/bot/info')) return Response.json({ basicId: '@testbot', displayName: 'Test' });
     if (url.endsWith('/webhook/endpoint')) return Response.json({ active: true, endpoint: botSettings.origin + '/api/v1/line/webhook' });
     assert.equal(url, 'https://api.line.me/v2/bot/message/reply');
@@ -102,6 +107,12 @@ test('LINE sign-in creates a separate student even when an email account links t
   const body = { email: 'student@test.com', password: 'student-for-line-test' };
   const emailUser = (await (await call('/api/v1/auth/login', null, body)).json()).data;
   assert.notEqual(emailUser.id, user.id);
+
+  const testPath = '/api/v1/admin/line-webhook-test';
+  assert.equal((await call(testPath, session, {})).status, 403);
+  const adminLogin = await call('/api/v1/auth/login', null, { email: 'admin@test.com', password: 'admin-for-line-test' });
+  const probe = await call(testPath, cookie(adminLogin, 'focusflow_session'), { endpoint: 'https://example.org' });
+  assert.deepEqual((await probe.json()).data, { success: true, statusCode: 200 });
 
   const [repeat, repeatState] = await begin();
   const direct = await call(repeat, repeatState);

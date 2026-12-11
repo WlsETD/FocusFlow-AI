@@ -345,6 +345,28 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
       res.writeHead(204, { 'Set-Cookie': cookie('', 0, secure) });
       return res.end();
     }
+    if (pathname === '/api/v1/admin/line-webhook-test' && req.method === 'POST') {
+      const admin = await currentUser(db, req);
+      if (admin?.role !== 'admin') return failure(res, 403, 'FORBIDDEN', '請使用管理員帳號。');
+      if (!botSettings) return failure(res, 503, 'BOT_UNAVAILABLE', 'LINE 官方帳號尚未設定。');
+      if (!admitLogin('line-webhook-test', 2)) return failure(res, 429, 'RATE_LIMIT', '請稍後再試。');
+      // Use only the configured origin. Never forward an endpoint supplied by a caller.
+      try {
+        const reply = await botFetcher('https://api.line.me/v2/bot/channel/webhook/test', {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
+          headers: { Authorization: 'Bearer ' + botSettings.token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: botSettings.origin + webhookPath }),
+        });
+        if (!reply.ok) return failure(res, 502, 'LINE_TEST_FAILED', 'LINE 無法執行測試。');
+        const result = await reply.json();
+        return respond(res, 200, { data: {
+          success: result.success === true && result.statusCode === 200,
+          statusCode: Number.isInteger(result.statusCode) ? result.statusCode : null,
+        } });
+      } catch {
+        return failure(res, 502, 'LINE_TEST_FAILED', 'LINE 驗證請求未完成。');
+      }
+    }
     const adminAccount = /^\/api\/v1\/admin\/accounts(?:\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))?$/.exec(pathname);
     if (adminAccount) {
       const admin = await currentUser(db, req);

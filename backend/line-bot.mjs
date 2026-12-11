@@ -115,8 +115,11 @@ async function replyFor(db, settings, event, aiClient) {
     )
   `, [settings.loginChannelId, event.source.userId]);
   const user = result.rows[0];
-  if (!user) return '請先用 LINE 登入 FocusFlow，或在 Email 學生帳號內連結 LINE。\n' + settings.origin + '/login-page/';
-  const text = event.message.text.trim();
+  const welcome = event.type === 'follow' ? '歡迎加入 FocusFlow！\n\n' : '';
+  if (!user) return welcome + '請先用 LINE 登入 FocusFlow 建立獨立學生帳號。\n'
+    + '如果想使用原有課程，請用 Email 登入，進入「LINE 問答」並點選「連結我的 LINE」。\n'
+    + settings.origin + '/login-page/index.html\n\n完成後回到這個聊天室，傳送「啟用 AI 問答」。';
+  const text = event.type === 'follow' ? '' : event.message.text.trim();
   const identity = [settings.loginChannelId, event.source.userId, user.id];
   if (text.replace(/\s/g, '').toUpperCase() === '啟用AI問答') {
     if (!aiClient) return 'AI 問答尚未設定，請聯絡管理員。';
@@ -125,7 +128,8 @@ async function replyFor(db, settings, event, aiClient) {
     return '已啟用 LINE AI 問答！請直接在這裡輸入教材關鍵字，例如「Python」或「變數」，也可以傳送「課程」查看清單。';
   }
   const active = await db.query('SELECT 1 FROM line_chat_activation WHERE channel_id=$1 AND subject=$2 AND user_id=$3', identity);
-  if (!active.rows.length) return '請傳送「啟用 AI 問答」，開始在這裡詢問課程內容。';
+  if (!active.rows.length) return welcome + '你的 LINE 已連結 FocusFlow。請傳送「啟用 AI 問答」，收到確認後就能直接提問，例如「Python 是什麼？」';
+  if (event.type === 'follow') return welcome + 'AI 問答已啟用。傳送「課程」查看清單，或直接問「Python 是什麼？」';
   return lineQuestionReply(db, settings.origin, user, text, aiClient);
 }
 
@@ -163,9 +167,10 @@ export async function handleLineWebhook(req, db, settings, fetcher, aiClient = n
       await db.query('DELETE FROM line_chat_activation WHERE channel_id=$1 AND subject=$2 AND activated_at <= to_timestamp($3::double precision / 1000)', [settings.loginChannelId, event.source.userId, event.timestamp]);
       continue;
     }
-    if (event?.type !== 'message' || event.mode !== 'active' || event.source?.type !== 'user'
-        || !/^U[a-f0-9]{32}$/.test(event.source.userId || '') || event.message?.type !== 'text'
-        || typeof event.message.text !== 'string' || typeof event.replyToken !== 'string'
+    const isText = event?.type === 'message' && event.message?.type === 'text' && typeof event.message.text === 'string';
+    if ((!isText && event?.type !== 'follow') || event.mode !== 'active' || event.source?.type !== 'user'
+        || !/^U[a-f0-9]{32}$/.test(event.source.userId || '')
+        || typeof event.replyToken !== 'string'
         || !event.replyToken || typeof event.webhookEventId !== 'string'
         || !event.webhookEventId || event.webhookEventId.length > 128) continue;
     try {

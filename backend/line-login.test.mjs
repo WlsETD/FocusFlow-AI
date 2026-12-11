@@ -141,8 +141,8 @@ test('LINE sign-in creates a separate student even when an email account links t
     [randomUUID(),lesson,{title:'變數練習'}, JSON.stringify([[65,72,'本節示範如何宣告變數。']])]);
   function webhook(eventId, valid = true, text = '課程') {
     const body = JSON.stringify({ events: [{
-      type: 'message', mode: 'active', source: { type: 'user', userId: lineSubject },
-      message: { type: 'text', text }, webhookEventId: eventId, replyToken: 'test-reply',
+      type: text === null ? 'follow' : 'message', mode: 'active', source: { type: 'user', userId: lineSubject },
+      message: text === null ? undefined : { type: 'text', text }, webhookEventId: eventId, replyToken: 'test-reply',
     }] });
     const signature = createHmac('sha256', valid ? botSettings.secret : 'wrong-key').update(body).digest('base64');
     return fetch('http://127.0.0.1:' + server.address().port + '/api/v1/line/webhook', {
@@ -151,6 +151,10 @@ test('LINE sign-in creates a separate student even when an email account links t
   }
   const status = async session => (await (await call(line + '/connect', session)).json()).data;
   assert.equal((await status(session)).bot.state, 'ready');
+  await webhook('follow-linked', true, null);
+  await webhook('follow-linked', true, null);
+  assert.equal(replies.length, 1);
+  assert.match(replies.pop(), /已連結.*啟用 AI 問答/);
   await webhook('before', true, 'Python');
   assert.match(replies.pop(), /請傳送/);
   await webhook('fake', false, '啟用 AI 問答');
@@ -159,7 +163,7 @@ test('LINE sign-in creates a separate student even when an email account links t
   assert.match(replies.pop(), /已啟用/);
   assert.equal((await status(session)).active, true);
   assert.equal((await webhook('event-1', false)).status, 401);
-  assert.equal((await db.query('SELECT event_id FROM line_bot_events')).rows.length, 2);
+  assert.equal((await db.query('SELECT event_id FROM line_bot_events')).rows.length, 3);
   assert.equal((await webhook('event-1')).status, 200);
   assert.equal((await webhook('event-1')).status, 200);
   assert.equal(replies.length, 1);
@@ -176,6 +180,8 @@ test('LINE sign-in creates a separate student even when an email account links t
   assert.equal(aiRequests.length, 1);
 
   lineSubject = 'U' + 'b'.repeat(32);
+  await webhook('follow-new', true, null);
+  assert.match(replies.pop(), /歡迎加入[\s\S]*Email[\s\S]*login-page[\s\S]*啟用 AI 問答/);
   assert.equal((await webhook('event-3')).status, 200);
   assert.match(replies.at(-1), /用 LINE 登入/);
   const email = body.email;

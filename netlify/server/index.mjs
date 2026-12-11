@@ -9,5 +9,5 @@ if (!assetRoot) throw new Error('FocusFlow login page is missing from the Netlif
 
 await main({
   assetRoot,
-  publicOrigin: process.env.PUBLIC_ORIGIN || process.env.URL || 'https://focusflow-ai-42k8.netlify.app',
+  publicOrigin: process.env.PUBLIC_ORIGIN || process.env.URL || 'https://courageous-parfait-ba1f9a.netlify.app',
 });

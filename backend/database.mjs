@@ -36,21 +36,23 @@ export async function migrate(client) {
 }
 
 export async function seed(client, env = process.env) {
+  if (env.NODE_ENV === 'production') throw new Error('Seed accounts are for development only');
   const accounts = [
-    ['student@test.com', '測試學生', 'student', env.SEED_STUDENT_PASSWORD || env.FOCUSFLOW_SEED_PASSWORD],
-    ['teacher@test.com', '測試教師', 'teacher', env.SEED_TEACHER_PASSWORD || env.FOCUSFLOW_SEED_PASSWORD],
+    ['student@test.com', '測試學生', 'student', env.SEED_STUDENT_PASSWORD],
+    ['teacher@test.com', '測試教師', 'teacher', env.SEED_TEACHER_PASSWORD],
   ];
   const databaseHost = env.DATABASE_URL ? new URL(env.DATABASE_URL).hostname : '';
   const localDatabase = ['127.0.0.1', 'localhost', '[::1]'].includes(databaseHost);
   if (accounts.some(([, , role, password]) =>
-    !(localDatabase && password === role) && (!password || password.length < 8 || password.length > 128))) {
-    throw new Error('Set seed passwords of 8–128 characters, or use the local demo passwords on loopback');
+    !(localDatabase && password === role) && (!password || password.length < 12 || password.length > 128))
+      || accounts[0][3] === accounts[1][3]) {
+    throw new Error('Set two different seed passwords of 12–128 characters, or use the local demo passwords on loopback');
   }
 
-  if (env.SEED_ADMIN_PASSWORD || env.FOCUSFLOW_SEED_PASSWORD) {
-    const password = env.SEED_ADMIN_PASSWORD || env.FOCUSFLOW_SEED_PASSWORD;
-    if (!(localDatabase && password === 'admin') && (password.length < 8 || password.length > 128)) {
-      throw new Error('Admin seed password must be 8–128 characters');
+  if (env.SEED_ADMIN_PASSWORD) {
+    const password = env.SEED_ADMIN_PASSWORD;
+    if (!(localDatabase && password === 'admin') && (password.length < 12 || password.length > 128)) {
+      throw new Error('Admin seed password must be 12–128 characters');
     }
     accounts.push(['admin@test.com', '管理員', 'admin', password]);
   }
@@ -76,7 +78,7 @@ async function run() {
   const operation = { migrate, seed }[command];
   if (!operation) throw new Error('Expected migrate or seed');
   const connectionString = process.env.DATABASE_URL ||
-    process.env.NETLIFY_DB_URL;
+    (command === 'migrate' ? process.env.NETLIFY_DB_URL : undefined);
   const pool = createPool(connectionString);
   try {
     const client = await pool.connect();

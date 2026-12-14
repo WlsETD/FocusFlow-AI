@@ -398,6 +398,7 @@
   <link rel="stylesheet" href="student-menu.css?v=study-cards">
   <link rel="stylesheet" href="issue-report.css">
 <link rel="stylesheet" href="site-font.css">
+  <link rel="stylesheet" href="/student-profile.css">
 </head>
 <body>
   <div class="student-welcome" id="student-welcome" role="status">
@@ -445,7 +446,7 @@
       </nav>
       <div class="sidebar-actions">
         <div class="sidebar-art" aria-hidden="true"><p>月光下的山湖，等你歸來。</p></div>
-        <p class="sidebar-student"><span class="sidebar-avatar" aria-hidden="true">生</span><span><strong>學生</strong><small>學生</small></span></p>
+        <button class="sidebar-student" type="button" aria-haspopup="dialog" title="編輯個人資料"><span class="sidebar-avatar" aria-hidden="true">生</span><span><strong>學生</strong><small>學生</small></span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m15 5 4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z"/></svg></button>
         <button class="sidebar-item" type="button" data-report-open aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h12l-2 4 2 4H5"/></svg><span>回報問題</span></button>
         <a class="sidebar-item sidebar-logout" href="Homepage/index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9"/></svg><span>登出</span></a>
       </div>
@@ -553,6 +554,7 @@
   <script src="courses.js"></script>
   <script src="progress.js"></script>
 <script src="/auth-client.js"></script>
+  <script src="/student-profile.js"></script>
   <script src="student-menu.js?v=study-cards"></script>
   <script src="issue-report.js"></script>
   <script>
@@ -589,10 +591,6 @@
         try { await window.focusFlowAuth.signOut(); }
         catch (error) { alert(error.message); }
       });
-      window.focusFlowAuth.currentUser().then(user => {
-        document.querySelector('.sidebar-student strong').textContent = user.name;
-        document.querySelector('.sidebar-avatar').textContent = [...user.name][0] || '生';
-      }).catch(() => {});
     }
     const courseList = document.querySelector('#course-list');
     const courseEmpty = courseList.querySelector('.empty');

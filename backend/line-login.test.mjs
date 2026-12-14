@@ -128,6 +128,11 @@ test('LINE sign-in creates a separate student even when an email account links t
   assert.equal((await call('/index.html', session)).status, 200);
   assert.equal((await (await call('/api/v1/auth/me', session)).json()).data.name, '小安');
 
+  assert.equal((await call('/api/v1/student/profile', session, {name:'小明',email:'other@example.com'})).status, 403);
+  assert.equal((await call('/api/v1/student/profile', session, {name:'小明',newPassword:'new-password'})).status, 403);
+  assert.equal((await call('/api/v1/student/profile', session, {name:'小明'})).status, 200);
+  assert.equal((await (await call('/api/v1/auth/me', session)).json()).data.name, '小明');
+
   const testPath = '/api/v1/admin/line-webhook-test';
   assert.equal((await call(testPath, session, {})).status, 403);
   const adminLogin = await call('/api/v1/auth/login', null, { email: 'admin@test.com', password: 'admin-for-line-test' });

@@ -26,10 +26,11 @@ test('migrates an empty database and enforces account roles and logout', async t
   assert.deepEqual(rows.map(row => row.role), ['student', 'teacher']);
   assert.ok(rows.every(row => row.password_hash !== env.SEED_STUDENT_PASSWORD
     && row.password_hash !== env.SEED_TEACHER_PASSWORD));
-  assert.equal((await db.query('SELECT version FROM schema_migrations')).rows.length, 22);
+  assert.equal((await db.query('SELECT version FROM schema_migrations')).rows.length, 23);
 
   // Bind to a port selected by the OS. Construct the app with the actual origin.
-  const listener = createApp({ db, origin: 'http://focusflow.test' });
+  const messages = [];
+  const listener = createApp({ db, origin: 'http://focusflow.test', sendAuthMail: async message => messages.push(message) });
   listener.listen(0, '127.0.0.1');
   await once(listener, 'listening');
   t.after(() => new Promise(resolve => listener.close(resolve)));
@@ -88,6 +89,35 @@ test('migrates an empty database and enforces account roles and logout', async t
   assert.equal((await teacherMe.json()).data.role, 'teacher');
   assert.equal((await get('/Teacher/', teacherCookie)).status, 200);
   assert.equal((await get('/index.html', teacherCookie)).status, 403);
+
+  const profile = '/student/profile';
+  assert.equal((await post(profile, { name: '小林' })).status, 401);
+  assert.equal((await post(profile, { name: '小林' }, teacherCookie)).status, 403);
+  assert.equal((await post(profile, { name: '小林', email:'x@example.com' }, studentCookie)).status, 403);
+  assert.equal((await post(profile, { name: '小林', avatar:'data:image/svg+xml;base64,AAAA' }, studentCookie)).status, 400);
+  const avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAAgklEQVR4nO3BMQEAAADCoPVPbQsvoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6GCwzwAB/51dNAAAAABJRU5ErkJggg==';
+  const saved = await post(profile, { name:'小林', avatar, role:'admin' }, studentCookie);
+  assert.equal(saved.status, 200);
+  const stored = (await (await get(api + profile, studentCookie)).json()).data;
+  assert.equal(stored.name, '小林');
+  assert.equal(stored.role, 'student');
+  assert.equal(stored.avatar, avatar);
+  assert.equal((await post(profile, {name:'小林',avatar:null}, studentCookie)).status, 200);
+  assert.equal((await (await get(api + profile, studentCookie)).json()).data.avatar, null);
+  await db.query("UPDATE users SET email='private@example.com' WHERE email='student@test.com'");
+  const changes = { name:'阿明', email:'updated@example.com', newPassword:'new-strong-password', currentPassword:'invalid' };
+  assert.equal((await post(profile, changes, studentCookie)).status, 403);
+  changes.currentPassword = studentBody.password;
+  assert.equal((await post(profile, changes, studentCookie)).status, 200);
+  assert.equal((await (await get(api + profile, studentCookie)).json()).data.email, 'private@example.com');
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].email, changes.email);
+  const token = messages[0].link.split('#verify=')[1];
+  assert.equal((await post('/auth/verify', {token})).status, 200);
+  assert.equal((await post('/auth/verify', {token})).status, 400);
+  const again = await post('/auth/login', {email:changes.email,password:changes.newPassword});
+  assert.equal(again.status, 200);
+  assert.equal((await again.json()).data.name, changes.name);
 
   assert.equal((await post('/auth/logout', null, teacherCookie, 'https://other.test')).status, 403);
   assert.equal((await get(api + '/auth/me', teacherCookie)).status, 200);

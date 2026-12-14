@@ -1,0 +1,38 @@
+button.sidebar-student { width:100%; min-width:0; height:auto; border:0; font:inherit; text-align:left; cursor:pointer; color:#fff; justify-content:flex-start; }
+button.sidebar-student:hover,button.sidebar-student:focus-visible { background:#ffffff25; }
+.sidebar-student>span:nth-child(2) { min-width:0; }
+.sidebar-student strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sidebar-student>svg { margin-left:auto; flex:none; opacity:.8; }
+.sidebar-avatar img { display:block; width:100%; height:100%; border-radius:50%; object-fit:cover; }
+#student-profile { margin:auto; padding:0; width:min(560px,calc(100% - 28px)); max-width:none; max-height:94dvh; color:#2b1b4f; background:#f6f2fc; border:0; border-radius:18px; box-shadow:0 24px 72px #17082b40; font:inherit; text-align:left; }
+#student-profile::backdrop { background:#1b0e36a3; backdrop-filter:blur(4px); }
+html:has(#student-profile[open]) { overflow:hidden; }
+#student-profile [hidden] { display:none!important; }
+#student-profile form { display:flex; flex-direction:column; max-height:min(90dvh,680px); margin:0; }
+#student-profile .pf-head,#student-profile .pf-foot,#student-profile .pf-picture { display:flex; align-items:center; gap:12px; flex:none; }
+#student-profile .pf-head { justify-content:space-between; align-items:flex-start; padding:24px 28px 14px; }
+#student-profile h2 { font:700 21px/1.4 system-ui; margin:0; }
+#student-profile p { color:#726089; font:400 14px/1.55 system-ui; margin:4px 0 0; }
+#student-profile .pf-body { padding:4px 28px 12px; overflow:auto; overscroll-behavior:contain; }
+#student-profile fieldset { min-width:0; margin:0; border:0; padding:0; }
+#student-profile .sidebar-avatar { width:64px;height:64px;font-size:24px; }
+#student-profile label { display:block; margin-top:16px; font:600 14px/1.5 system-ui; color:#482281; }
+#student-profile input:not([type=file]) { display:block; width:100%; height:44px; margin-top:6px; padding:0 14px; font:400 16px system-ui; color:#2b1b4f; background:#fff; border:1px solid #dfd3f2; border-radius:8px; }
+#student-profile input[readonly] { background:#eee8f6; }
+#student-profile button { display:inline-flex; justify-content:center; align-items:center; gap:8px; min-height:40px; padding:0 18px; font:600 14px system-ui; background:white; color:#6128a3; border:1px solid #e1d6f4; border-radius:8px; cursor:pointer; }
+#student-profile .pf-close { width:38px; min-height:38px; padding:0; font-size:24px; flex:none; }
+#student-profile #pf-upload,#student-profile #pf-remove { min-height:34px; padding:0 12px; }
+#student-profile .pf-foot { padding:16px 28px 24px; justify-content:flex-end; flex-wrap:wrap; }
+#student-profile [role=alert]:not(:empty) { flex:1 1 180px; font-size:14px; color:#a12447; }
+#student-profile button[type=submit] { background:linear-gradient(130deg,#7941c8,#58289a); color:white; border:0; box-shadow:0 8px 20px #58289a30; }
+#student-profile button:hover { filter:brightness(.95); }
+#student-profile button:disabled { opacity:.65; }
+#student-profile :focus-visible,button.sidebar-student:focus-visible { outline:3px solid #ffa654; outline-offset:2px; }
+#pf-notice:not(:empty) { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); max-width:90%; z-index:1000; background:#301c51; color:white; padding:12px 20px; border-radius:10px; box-shadow:0 6px 26px #210c4033; }
+@media(max-width:520px) {
+  #student-profile .pf-head,#student-profile .pf-foot,#student-profile .pf-body { padding-inline:18px; }
+  #student-profile .pf-head { padding-top:18px; }
+  #student-profile .pf-foot { padding-block:12px 18px; }
+  #student-profile .sidebar-avatar { width:52px; height:52px; }
+  #student-profile .pf-picture { gap:10px; }
+}

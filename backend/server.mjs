@@ -1,3 +1,4 @@
+import { saveProfile } from './student-profile.mjs';
 import { createServer } from 'node:http';
 import nodemailer from 'nodemailer';
 import { createHmac, randomUUID } from 'node:crypto';
@@ -21,7 +22,7 @@ const tutorialVideoPath = encodeURI(tutorialVideo);
 const assets = new Set([
   lineQuestionsPage, '/Admin/index.html', '/Homepage/index.html', '/index.html', '/learn.html', '/Teacher/index.html', '/login-page/index.html',
   '/courses.js', '/transcripts.js', '/progress.js', '/practice.js',
-  '/issue-report.js', '/issue-report.css', '/site-font.css', '/student-menu.js', '/student-menu.css',
+  '/student-profile.js', '/student-profile.css', '/issue-report.js', '/issue-report.css', '/site-font.css', '/student-menu.js', '/student-menu.css',
   '/auth-client.js', '/studio.js', '/preview-play.svg', '/login-page/bg.webp', '/login-page/bg-sunset.webp',
   '/login-page/f00c3321-5b0c-464d-81a1-53fde91054e1.png',
   tutorialVideo, tutorialThumbnail,
@@ -229,6 +230,21 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
     if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin !== origin) {
       return failure(res, 403, 'INVALID_ORIGIN', '請從 FocusFlow 網頁送出這個請求。');
     }
+    if (pathname === '/api/v1/student/profile' && ['GET', 'POST'].includes(req.method)) {
+      const user = await currentUser(db, req);
+      if (!user) return failure(res, 401, 'UNAUTHENTICATED', '請先登入。');
+      if (user.role !== 'student') return failure(res, 403, 'FORBIDDEN', '請使用學生帳號。');
+      const locked = protectedAccounts.includes(user.email);
+      if (req.method === 'GET') {
+        const { rows } = await db.query('SELECT avatar FROM users WHERE id=$1', [user.id]);
+        return respond(res, 200, { data: { ...publicUser(user), avatar: rows[0].avatar, locked } });
+      }
+      if (!admitLogin('profile:' + user.id, 10)) return failure(res, 429, 'RATE_LIMIT', '請稍後再試。');
+      const input = await readJson(req, 360 * 1024);
+      const result = await saveProfile({ db, user, input, session: sessionHash(req), mailer, origin, locked });
+      if (!result.data) return failure(res, result.status, 'PROFILE_ERROR', result.message);
+      return respond(res, 200, { data: result.data });
+    }
     if (pathname === lineAuthPath + '/name' && req.method === 'POST') {
       const user = await currentUser(db, req);
       if (!user) return failure(res, 401, 'UNAUTHENTICATED', '請重新使用 LINE 登入。');
@@ -306,10 +322,24 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
       const token = typeof input?.token === 'string' && /^[a-f0-9]{64}$/.test(input.token) ? input.token : '';
       if (!token) return failure(res, 400, 'INVALID_TOKEN', '連結無效或已過期。');
       if (pathname.endsWith('/verify')) {
-        const result = await db.query(`
-          WITH used AS (DELETE FROM auth_tokens WHERE token_hash=$1 AND purpose='verify' AND expires_at>now() RETURNING user_id)
-          UPDATE users SET email_verified=true FROM used WHERE users.id=used.user_id AND users.disabled_at IS NULL RETURNING users.id
-        `, [tokenHash(token)]);
+        let result;
+        try {
+          result = await db.query(`
+            WITH used AS (
+              DELETE FROM auth_tokens WHERE token_hash=$1 AND purpose='verify' AND expires_at>now()
+              RETURNING user_id,pending_email
+            ), updated AS (
+              UPDATE users SET email_verified=true, email=COALESCE(used.pending_email,users.email)
+              FROM used WHERE users.id=used.user_id AND users.disabled_at IS NULL AND users.deleted_at IS NULL
+              RETURNING users.id,used.pending_email
+            ), invalidated AS (
+              DELETE FROM auth_tokens USING updated WHERE user_id=updated.id AND updated.pending_email IS NOT NULL AND purpose='reset'
+            ) SELECT id FROM updated
+          `, [tokenHash(token)]);
+        } catch (err) {
+          if (err.code === '23505') return failure(res, 409, 'EMAIL_EXISTS', '此 Email 已有人使用，請重新設定。');
+          throw err;
+        }
         if (!result.rows.length) return failure(res, 400, 'INVALID_TOKEN', '連結無效或已過期。');
         return respond(res, 200, { message: '信箱驗證完成，請登入。' });
       }
@@ -323,7 +353,7 @@ export function createApp({ db, origin, assetRoot = root, lineSettings = readLin
         SELECT id FROM updated
       `, [tokenHash(token), hash]);
       if (!result.rows.length) return failure(res, 400, 'INVALID_TOKEN', '連結無效或已過期。');
-      await db.query("DELETE FROM auth_tokens WHERE user_id=$1 AND purpose='reset'", [result.rows[0].id]);
+      await db.query("DELETE FROM auth_tokens WHERE user_id=$1 AND (purpose='reset' OR pending_email IS NOT NULL)", [result.rows[0].id]);
       return respond(res, 200, { message: '密碼已更新，請使用新密碼登入。' });
     }
     if (req.method === 'POST' && pathname === '/api/v1/auth/register') {

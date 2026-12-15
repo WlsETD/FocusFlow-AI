@@ -8,7 +8,7 @@
 [server]
   includedFiles = [
     "*.html", "*.js", "*.css", "*.svg",
-    "Homepage/**", "Teacher/index.html", "Admin/index.html",
+    "Homepage/**", "Teacher/index.html", "Teacher/reels.css", "Teacher/reels.js", "Teacher/clapper.webp", "Admin/index.html",
     "login-page/**", "outputs/*.mp4", "outputs/*.jpg",
   ]
 

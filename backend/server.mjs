@@ -20,6 +20,7 @@ const sessionAge = 8 * 60 * 60;
 const cookieName = 'focusflow_session';
 const tutorialVideoPath = encodeURI(tutorialVideo);
 const assets = new Set([
+  '/Teacher/reels.css', '/Teacher/reels.js', '/Teacher/clapper.webp',
   lineQuestionsPage, '/Admin/index.html', '/Homepage/index.html', '/index.html', '/learn.html', '/Teacher/index.html', '/login-page/index.html',
   '/courses.js', '/transcripts.js', '/progress.js', '/practice.js',
   '/student-profile.js', '/student-profile.css', '/issue-report.js', '/issue-report.css', '/site-font.css', '/student-menu.js', '/student-menu.css',

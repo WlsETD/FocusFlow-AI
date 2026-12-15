@@ -397,6 +397,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#ec
   #reportBtn.teacher-report:hover { color: #3f1a72; background: #f5f0fb; border-color: #c9a4ef; }
   #reportBtn.teacher-report:focus-visible { outline: 3px solid #c9a4ef; outline-offset: 2px; }
 </style>
+<link rel="stylesheet" href="../Teacher/reels.css">
 </head>
 <body>
 <div class="shell" id="shell">
@@ -418,6 +419,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#ec
       <div>
         <p class="kicker" id="kicker">DASHBOARD</p>
         <h1 id="title">教師總覽</h1>
+        <p class="rm-subtitle">製作、編輯與管理教學短影音，打造更吸引人的學習內容</p>
         <p id="teacherPreviewMode" class="preview-mode" hidden>本機展示資料不會同步。<a href="/login-page/index.html">前往資料庫登入</a></p>
       </div>
       <div class="top-actions">
@@ -425,6 +427,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#ec
           <span id="bellIcon"></span><span class="dot" id="bellDot" hidden>0</span>
         </button>
         <button class="report-trigger teacher-report" id="reportBtn" type="button" aria-label="回報問題" title="回報問題"></button>
+        <button class="icon-btn" id="rmProfile" type="button" aria-label="開啟個人資料"></button>
       </div>
     </header>
     <main class="view" id="view" tabindex="-1"></main>
@@ -446,6 +449,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#ec
 <dialog id="dlg"></dialog>
 
 <script src="/auth-client.js"></script>
+<script src="../Teacher/reels.js"></script>
 <script src="/studio.js"></script>
 <script>
 /* =====================================================================
@@ -669,6 +673,18 @@ function toast(msg, kind = '') {
 
 /* ---------- 圖示 ---------- */
 const P = {
+  document: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8M8 16h6"/>',
+  save: '<path d="M4 3h13l4 4v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM7 3v6h9V3M7 21v-8h10v8"/>',
+  circlePlay: '<circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/>',
+  profile: '<circle cx="12" cy="7" r="4"/><path d="M3 21a9 7 0 0 1 18 0z"/>',
+  film: '<path d="M2 10h20v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10 1 5l20-4 1 5zM5 4.5l4 3.8M11 3.5l4 3.8M17 2.5l4 3.6M10 13v6l5-3z"/>',
+  tiles: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+  tick: '<path d="m3 12 6 6L21 6"/>',
+  filter: '<path d="M2 4h20l-8 9v8l-4-2v-6z"/>',
+  clock: '<circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l5 3"/>',
+  list: '<path d="M4 5h16M4 12h16M4 19h16"/>',
+  dots: '<path d="M5 12h.1m6.9 0h.1m6.9 0h.1" stroke-width="3.5"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M7 3v4M17 3v4"/>',
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17.5l9 5 9-5"/>',
   cloud: '<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18"/><path d="M12 12v8M9 15l3-3 3 3"/>',
@@ -784,6 +800,7 @@ state.assets = [
   { id: 'a3', scriptId: 'sc4', courseId: 'c2', title: '二元搜尋樹怎麼找資料', status: 'pending_review', reasons: [], note: '', at: '12/07 09:05' }
 ];
 
+if (!liveTeacher) window.focusFlowReels.addSamples();
 const ui = {
   expanded: new Set(['c1']),
   upload: { tab: 'local', files: [], courseId: 'c1', title: '', yt: '' },
@@ -852,7 +869,7 @@ const PAGES = {
   scripts: ['REELS SCRIPTS', 'Reels 腳本'],
   review: ['REELS MANAGEMENT', 'Reels 管理']
 };
-const NAV = [['overview', 'home'], ['courses', 'layers'], ['upload', 'cloud'], ['practice', 'practice'], ['scripts', 'spark'], ['review', 'check']];
+const NAV = [['overview', 'home'], ['courses', 'layers'], ['upload', 'cloud'], ['practice', 'practice'], ['scripts', 'spark'], ['review', 'circlePlay']];
 const pendingCount = () => state.assets.filter(a => a.status === 'pending_review').length;
 const unreadCount = () => state.notifs.filter(n => !n.read).length;
 
@@ -1160,35 +1177,37 @@ function viewScripts() {
   const topics = (state.topics[u.courseId] || []).filter(t => !state.scripts.some(s => s.topicId === t.id));
   const sel = list.find(s => s.id === u.selId);
   if (!sel) u.selId = null;
-  return `<section>
-    <div class="row" style="margin-bottom:16px;align-items:flex-end">
-      <div class="field" style="margin:0;min-width:240px" ${A('script.list')}><label for="scCourse">課程</label><select id="scCourse" data-bind="scripts.courseId" data-rerender="1">${cs.map(c => `<option value="${c.id}" ${c.id === u.courseId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
-      <span class="spacer"></span>
-      <button class="btn btn-cta" type="button" data-act="script-auto" ${A('script.createAuto')} ${topics.length ? '' : 'disabled'}>${ico('spark')}自動選題建立腳本</button>
-      <button class="btn btn-primary" type="button" data-act="script-topic" ${A('script.create')} ${u.topicId ? '' : 'disabled'}>用選定主題建立腳本</button>
-    </div>
-    <div class="split">
+  const create = `<button type="button" data-act="script-auto" ${A('script.createAuto')} ${topics.length ? '' : 'disabled'}>${ico('spark')}自動選題建立腳本</button>`;
+  return `<section class="rs">
+    ${window.focusFlowReels.scriptSummary(list, create)}
+    <div class="rs-work">
       <div class="stack">
-        <div class="card" ${A('script.list')}><div class="card-head"><h2>腳本</h2></div>
-          ${list.length ? `<div class="pick">${list.map(s => `<button type="button" aria-pressed="${s.id === u.selId}" data-act="script-pick" data-id="${s.id}"><div class="a">${esc(s.topic)}</div><div class="b">${chipScript(s.status)}</div></button>`).join('')}</div>` : '<p class="muted small">這門課還沒有腳本。</p>'}
-        </div>
-        <div class="card" ${A('script.topics')}><div class="card-head"><h2>候選主題</h2></div>
-          <p class="small muted" style="margin:-6px 0 10px">把學生問過的相似問題合併成主題，並標示幾個人問過、共問了幾次。</p>
-          ${topics.length ? `<div class="pick">${topics.map(t => `<button type="button" aria-pressed="${t.id === u.topicId}" data-act="topic-pick" data-id="${t.id}"><div class="a">${esc(t.topic)}</div><div class="b"><span class="chip">${t.people} 人問過</span><span>共 ${t.times} 次</span></div></button>`).join('')}</div>` : '<p class="muted small">沒有通過篩選的候選主題（系統不會降低門檻）。</p>'}
-        </div>
+        <section class="card rs-library" ${A('script.list')}>
+          <h2>${ico('document')}我的腳本</h2>
+          <div class="field"><label for="scCourse">課程</label><select id="scCourse" data-bind="scripts.courseId" data-rerender="1">${cs.map(c => `<option value="${c.id}" ${c.id === u.courseId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+          ${window.focusFlowReels.scriptFilters()}
+          <div class="pick rs-list">${list.map(s => `<button type="button" data-stage="${s.status}" aria-pressed="${s.id === u.selId}" data-act="script-pick" data-id="${s.id}">
+            <span class="rs-title">${esc(s.topic)}</span><span class="b">${chipScript(s.status)}</span></button>`).join('')}</div>
+          ${window.focusFlowReels.scriptEmpty()}
+        </section>
+        <section class="card rs-topics" ${A('script.topics')}>
+          <h2>${ico('spark')}候選主題</h2>
+          ${topics.length ? `<div class="pick">${topics.map(t => `<button type="button" aria-pressed="${t.id === u.topicId}" data-act="topic-pick" data-id="${t.id}"><div class="a">${esc(t.topic)}</div><div class="b"><span class="chip">${t.people} 人問過</span><span>共 ${t.times} 次</span></div></button>`).join('')}</div>
+          <button class="btn btn-primary" type="button" data-act="script-topic" ${A('script.create')} ${u.topicId ? '' : 'disabled'}>${ico('plus')}用選定主題建立腳本</button>` : '<p class="muted small">這門課目前沒有候選主題。</p>'}
+        </section>
       </div>
-      <div class="card">${sel ? scriptDetail(sel) : `<div class="empty">${ico('spark')}<p>選一份腳本，或從候選主題建立新腳本。</p></div>`}</div>
+      <section class="card rs-editor">${sel ? scriptDetail(sel) : `<div class="empty">${ico('spark')}<p>選一份腳本，或從候選主題建立新腳本。</p></div>`}</section>
     </div>
   </section>`;
 }
 function scriptDetail(s) {
   const u = ui.scripts;
-  const head = `<div class="card-head"><div><h2>${esc(s.topic)}</h2><div style="margin-top:6px">${chipScript(s.status)} <span class="muted small">凍結證據 ${s.evidence} 段</span></div></div></div>`;
+  const head = `<div class="card-head"><div><h2>${ico('document')}${esc(s.topic)}</h2><div style="margin-top:6px">${chipScript(s.status)} <span class="muted small">凍結證據 ${s.evidence} 段</span></div></div></div>`;
   if (s.status === 'frozen') return head + `<div class="callout info">系統已經找好這個主題可引用的 <b>${s.evidence}</b> 段課程片段並凍結。腳本只能引用這些證據。</div>
     <div class="row" style="margin-top:16px"><button class="btn btn-cta" type="button" data-act="script-gen" data-id="${s.id}" ${A('script.generate')}>${ico('spark')}生成腳本</button></div>`;
   if (s.status === 'abandoned') return head + '<div class="empty"><p>這個主題已放棄，不會再出現在候選主題中。</p></div>';
   const tab = u.tab;
-  const tabs = `<div class="seg" role="tablist" style="margin-bottom:16px"><button type="button" role="tab" aria-selected="${tab === 'content'}" data-act="sc-tab" data-tab="content">腳本內容</button><button type="button" role="tab" aria-selected="${tab === 'asset'}" data-act="sc-tab" data-tab="asset">成品上傳</button></div>`;
+  const tabs = `<div class="seg" role="tablist" style="margin-bottom:16px"><button type="button" role="tab" aria-selected="${tab === 'content'}" data-act="sc-tab" data-tab="content">${ico('document')}腳本內容</button><button type="button" role="tab" aria-selected="${tab === 'asset'}" data-act="sc-tab" data-tab="asset">${ico('cloud')}成品上傳</button></div>`;
   return head + tabs + (tab === 'content' ? scriptContent(s) : scriptAsset(s));
 }
 const METAPHORS = [['教室黑板', '把概念寫在黑板上，一步一步擦掉再重寫'], ['爬山路線', '用山路的起伏比喻學習曲線與轉折'], ['廚房食譜', '把步驟比作食譜，材料就是課程證據']];
@@ -1221,10 +1240,16 @@ function scriptAsset(s) {
     <label class="check"><input type="checkbox" data-bind="scripts.asset.c2" ${a.c2 ? 'checked' : ''}><span>若使用教師的數位分身，已取得該教師的<b>書面同意</b>。（系統只記錄你的確認與時間，不代為檢查。）</span></label>
     <div class="row" style="margin-top:16px"><button class="btn btn-cta" type="button" data-act="asset-go" data-id="${s.id}" ${A('script.upload')}>${ico('upload')}上傳成品並送審</button></div>${list}`;
 }
+function focusScriptEditor() {
+  const editor = $('.rs-editor');
+  if (!editor) return;
+  const top = editor.getBoundingClientRect().top;
+  if (top < 0 || top > innerHeight * .45) editor.scrollIntoView({block:'start'});
+}
 function newScript(courseId, t) {
   const s = { id: uid('sc'), courseId, topic: t.topic, topicId: t.id, status: 'frozen', evidence: 8 + (t.times % 9), versions: [], metaphor: 0 };
-  state.scripts.unshift(s); ui.scripts.selId = s.id; ui.scripts.topicId = null; ui.scripts.tab = 'content'; ui.scripts.ver = null;
-  toast('腳本已建立：證據已凍結，請按「生成腳本」', 'ok'); rerender();
+  s.updated_at = new Date().toISOString(); state.scripts.unshift(s); ui.scripts.selId = s.id; ui.scripts.topicId = null; ui.scripts.tab = 'content'; ui.scripts.ver = null;
+  toast('腳本已建立：證據已凍結，請按「生成腳本」', 'ok'); rerender(); focusScriptEditor();
 }
 function scriptText(s, ver) {
   const cur = s.versions.find(v => v.v === +ver) || s.versions.at(-1);
@@ -1244,11 +1269,11 @@ function viewReview() {
   const bar = `<div class="steps">${steps.map((s, i) => `${i ? `<span class="line ${r.step > i ? 'done' : ''}"></span>` : ''}<span class="step ${r.step > i + 1 ? 'done' : r.step === i + 1 ? 'on' : ''}"><i>${r.step > i + 1 ? '✓' : i + 1}</i>${s}</span>`).join('')}</div>`;
   const picker = `<div class="row" style="margin-bottom:14px;align-items:flex-end"><div class="field" style="margin:0;min-width:280px;flex:1;max-width:460px" ${A('shorts.pending')}><label for="rvSel">待審短影片</label><select id="rvSel" data-act="rv-pick" ${pend.length ? '' : 'disabled'}>${pend.length ? pend.map(p => `<option value="${p.id}" ${p.id === r.id ? 'selected' : ''}>${esc(p.title)}（${esc(courseName(p.courseId))}）</option>`).join('') : '<option>目前沒有待審的短影片</option>'}</select></div>
     <button class="btn btn-ghost" type="button" data-act="rv-reload" ${A('shorts.pending')}>${ico('refresh')}重新載入待審清單</button></div>`;
-  if (r.step === 3) return `<section>${bar}<div class="card"><div class="empty">${ico('check')}<h2 style="justify-content:center">完成</h2><p>${esc(r.doneMsg || '')}</p><button class="btn btn-primary" type="button" data-act="rv-again">回到待審清單</button></div></div></section>`;
+  if (r.step === 3) return `<section>${bar}<div class="card"><div class="empty">${ico('check')}<h2 style="justify-content:center">完成</h2><p>${esc(r.doneMsg || '')}</p><button class="btn btn-primary" type="button" data-act="rv-again">回到 Reels 管理</button></div></div></section>`;
   if (!a) return `<section>${picker}<div class="card"><div class="empty">${ico('check')}<p>目前沒有待審的短影片。教師上傳成品並送審後，會出現在這裡。</p></div></div></section>`;
   const player = `<div class="api-region" ${A('shorts.get')} style="border-radius:22px"><div class="player"><span class="tag">YouTube 不公開預覽</span><div class="play">${ico('play').replace('<svg', '<svg fill="currentColor"')}</div><div class="cap">${esc(a.title)}</div></div></div>
       <div class="row" style="justify-content:center;margin-top:12px"><a class="btn btn-ghost btn-sm" href="#" data-act="yt-open">${ico('ext')}在 YouTube 開啟預覽</a></div>`;
-  if (r.step === 1) return `<section>${picker}${bar}<div class="grid" style="grid-template-columns:minmax(240px,.8fr) minmax(0,1.2fr);gap:18px;align-items:start">
+  if (r.step === 1) return `<section>${picker}${bar}<div class="grid g2" style="gap:18px;align-items:start">
       <div class="card">${player}<p class="small muted" style="margin-top:12px;text-align:center">${esc(courseName(a.courseId))} · 送審時間 ${esc(a.at)}</p></div>
       <div class="card"><h2 style="margin-bottom:12px">審核決定</h2>
         <label class="check" style="margin-bottom:8px"><input type="radio" name="dec" value="approve" data-act="rv-dec" ${r.decision === 'approve' ? 'checked' : ''}><span><b>通過並公開給學生</b><br><span class="muted small">修課學生會在短片牆看到這支影片</span></span></label>
@@ -1374,6 +1399,11 @@ function go(page) { if (location.hash === '#' + page) rerender(); else location.
 let lastNavMarkup = null;
 function refreshChrome() {
   const p = curPage(); const meta = PAGES[p] || PAGES.overview;
+  $('#shell').classList.toggle('reels-page', p === 'review' || p === 'scripts');
+  $('#shell').classList.toggle('scripts-page', p === 'scripts');
+  $('.rm-subtitle').textContent = p === 'scripts'
+    ? '撰寫、編輯與管理教學短影音腳本'
+    : '製作、編輯與管理教學短影音，打造更吸引人的學習內容';
   $('#kicker').textContent = meta[0]; $('#title').textContent = meta[1]; document.title = `${meta[1]}｜Focus Flow 教師端`;
   const navMarkup = NAV.map(([k, i]) => `<button class="nav-btn" type="button" data-act="go" data-page="${k}" ${p === k ? 'aria-current="page"' : ''}>${ico(i)}<span>${PAGES[k][1]}</span>${k === 'review' && pendingCount() ? `<span class="nav-badge">${pendingCount()}</span>` : ''}</button>`).join('');
   if (navMarkup !== lastNavMarkup) {
@@ -1388,13 +1418,18 @@ function rerender() {
   const p = curPage(); const v = $('#view'); const y = v.scrollTop;
   const active = document.activeElement; const keepId = active && active.id && v.contains(active) ? active.id : null; const caret = keepId && active.selectionStart != null ? active.selectionStart : null;
   refreshChrome();
+  if (!liveTeacher && p === 'review' && location.hash !== '#review:inspect') {
+    window.focusFlowReels.preview(v);
+    return;
+  }
   if (liveTeacher && p === 'practice') { void loadPracticePage(); return; }
   if (liveTeacher && ['upload', 'scripts', 'review'].includes(p)) {
     void window.focusFlowStudio.render(v, p, myCourses(), onSaved => openCourseDlg(null, onSaved));
     return;
   }
-  v.innerHTML = (VIEWS[p] || viewOverview)();
+  v.innerHTML = (p === 'review' ? '<button class="btn btn-ghost btn-sm" type="button" data-act="go" data-page="review" style="margin-bottom:12px">‹ 返回 Reels 管理</button>' : '') + (VIEWS[p] || viewOverview)();
   bindView();
+  if (p === 'scripts') window.focusFlowReels.bindScripts(v.querySelector('.rs'));
   v.scrollTop = y;
   if (keepId) { const el = document.getElementById(keepId); if (el) { el.focus({ preventScroll: true }); if (caret != null && el.setSelectionRange) try { el.setSelectionRange(caret, caret); } catch (e) { } } }
 }
@@ -1731,7 +1766,7 @@ const ACT = {
   'job-retry': el => run(el, async () => { const j = state.jobs.find(x => x.id === el.dataset.id); await call('video.retry', { params: { videoId: j.id } }); j.failed = false; j.stage = 1; toast('已重新排入處理，不影響同批其他影片', 'ok'); rerender(); }),
 
   /* --- 腳本 --- */
-  'script-pick': el => { ui.scripts.selId = el.dataset.id; ui.scripts.tab = 'content'; ui.scripts.ver = null; rerender(); },
+  'script-pick': el => { ui.scripts.selId = el.dataset.id; ui.scripts.tab = 'content'; ui.scripts.ver = null; rerender(); focusScriptEditor(); },
   'topic-pick': el => { ui.scripts.topicId = ui.scripts.topicId === el.dataset.id ? null : el.dataset.id; rerender(); },
   'sc-tab': el => { ui.scripts.tab = el.dataset.tab; rerender(); },
   'script-auto': el => run(el, async () => {
@@ -1784,7 +1819,7 @@ const ACT = {
     if (!a.c1 || !a.c2) return toast('請勾選兩項上傳前確認', 'bad');
     const fd = new FormData(); fd.append('file', a.file); fd.append('title', a.title || s.topic); fd.append('description', a.desc); fd.append('aiDisclosure', '1'); fd.append('consent', '1');
     await call('script.upload', { params: { scriptId: s.id }, body: fd });
-    const asset = { id: uid('a'), scriptId: s.id, courseId: s.courseId, title: a.title || s.topic, status: 'uploading', reasons: [], note: '', at: nowStamp() };
+    const asset = { id: uid('a'), scriptId: s.id, courseId: s.courseId, title: a.title || s.topic, status: 'uploading', updated_at: new Date().toISOString(), reasons: [], note: '', at: nowStamp() };
     state.assets.push(asset); ui.scripts.asset = { file: null, title: '', desc: '', c1: false, c2: false };
     toast('已送出：系統正在以不公開方式上傳 YouTube，完成後即可在「短影片審核」審核', 'ok'); rerender();
     setTimeout(() => { asset.status = 'pending_review'; refreshChrome(); if (['scripts', 'review'].includes(curPage())) rerender(); }, 3500);
@@ -1809,6 +1844,7 @@ const ACT = {
     if (!a || a.status !== 'pending_review') { toast('這支短片已被其他教師處理，請重新載入待審清單', 'bad'); r.step = 1; rerender(); return; }
     const ap = r.decision === 'approve';
     await call('shorts.review', { params: { assetId: a.id }, body: { decision: ap ? 'approve' : 'reject', reasons: r.reasons, note: r.other } });
+    a.updated_at = new Date().toISOString();
     if (ap) { a.status = 'published'; r.doneMsg = `「${a.title}」已通過並公開，修課學生會在短片牆看到它。`; }
     else {
       a.status = 'rejected'; a.reasons = [...r.reasons]; a.note = r.other; r.doneMsg = `「${a.title}」已退回，YouTube 影片已轉為私人，並已通知製作的教師。`;
@@ -1816,7 +1852,7 @@ const ACT = {
     }
     Object.assign(r, { step: 3, id: null, decision: null, reasons: [], other: '' }); rerender();
   }),
-  'rv-again': () => { ui.review.step = 1; rerender(); },
+  'rv-again': () => { ui.review.step = 1; go('review'); },
   'yt-open': (el, e) => { e.preventDefault(); toast('示範：這裡會開啟 YouTube 不公開預覽連結', ''); },
 
   /* --- 共用 --- */
@@ -1855,6 +1891,8 @@ $('#loadMore').onclick = e => run(e.currentTarget, async () => {
   renderNotifs(); toast('已載入較早的通知', 'ok');
 });
 $('#userCard').onclick = openProfile;
+$('#rmProfile').innerHTML = ico('profile');
+$('#rmProfile').onclick = openProfile;
 if (liveTeacher) $('#reportBtn').setAttribute('data-report-open', '');
 else $('#reportBtn').onclick = openReport;
 $('#logout').onclick = () => {

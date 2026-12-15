@@ -1,4 +1,4 @@
-const defaultQuestionCount = 5;
+const defaultQuestionCount = 2;
 const maxQuestions = 20;
 const difficulties = ['basic', 'intermediate', 'advanced'];
 const limits = { prompt: 300, choice: 160, explanation: 500 };

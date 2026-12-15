@@ -36,7 +36,7 @@ test('teacher publication and enrollment gate student lessons and share progress
       assert.equal(settings.difficulty, 'advanced');
       assert.equal(settings.focus, '比較變數指定與取值');
     } else {
-      assert.equal(settings.count, 5);
+      assert.equal(settings.count, 2);
       assert.equal(settings.difficulty, 'intermediate');
       assert.equal(settings.focus, '');
     }
@@ -111,7 +111,7 @@ test('teacher publication and enrollment gate student lessons and share progress
   assert.equal((await request(practice, { cookie: student })).status, 403);
   assert.deepEqual(await data(request(practice + '/generate', {
     method: 'POST', cookie: teacher, body: {},
-  })), questions);
+  })), questions.slice(0, 2));
   assert.deepEqual(await data(request(practice + '/generate', {
     method: 'POST', cookie: teacher, body: { count: 3, difficulty: 'advanced', focus: ' 比較變數指定與取值 ' },
   })), questions.slice(0, 3));

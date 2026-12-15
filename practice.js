@@ -135,9 +135,31 @@ function lessonTopics(lesson) {
   return topics;
 }
 
-function createMistakeBook(course, lesson) {
+function showPracticeChoices(options, choices, answer, onAnswer) {
+  options.replaceChildren();
+  for (const [index, choice] of choices.entries()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `(${'ABCD'[index]}) ${choice}`;
+    button.onclick = () => {
+      const right = choice === answer;
+      for (const option of options.children) option.disabled = true;
+      options.children[choices.indexOf(answer)].classList.add('correct');
+      if (!right) button.classList.add('wrong');
+      onAnswer(choice, right);
+    };
+    options.append(button);
+  }
+}
+
+function practiceResult(right, answer, choices, explanation) {
+  return `${right ? '答對了！' : '答錯了。'} 正確答案：(${'ABCD'[choices.indexOf(answer)]}) ${answer}。解析：${explanation}`;
+}
+
+function createMistakeBook(course, lesson, startRetry) {
   const status = document.querySelector('#practice-mistakes-status');
   const list = document.querySelector('#practice-mistakes-list');
+  const retryAll = document.querySelector('#practice-retry-all');
   const account = window.focusFlowBackend
     ? window.focusFlowAuth.currentUser().then(user => user?.role === 'student' ? user.id : null).catch(() => null)
     : Promise.resolve('preview');
@@ -146,18 +168,18 @@ function createMistakeBook(course, lesson) {
 
   function read(key) {
     const records = JSON.parse(localStorage.getItem(key) ?? '[]');
-    return Array.isArray(records) ? records.filter(item => item && typeof item.prompt === 'string') : [];
+    return Array.isArray(records) ? records.filter(item => typeof item?.prompt === 'string' && Array.isArray(item.choices) && item.choices.includes(item.correct)) : [];
   }
 
-  async function record(question, choices, selected, correct) {
+  async function record(question, choices, selected, correct, source = { lessonId, lessonTitle: lesson.title }) {
     try {
       const key = await storageKey;
       if (!key) return false;
       const records = read(key);
-      const matches = item => item.lessonId === lessonId && item.prompt === question.prompt && item.correct === correct;
+      const matches = item => item.lessonId === source.lessonId && item.prompt === question.prompt && item.correct === correct;
       const previous = records.find(matches);
       const entry = {
-        lessonId, lessonTitle: lesson.title, prompt: question.prompt,
+        lessonId: source.lessonId, lessonTitle: source.lessonTitle, prompt: question.prompt,
         choices, selected, correct, explanation: question.explanation, count: (previous?.count || 0) + 1,
       };
       localStorage.setItem(key, JSON.stringify([entry, ...records.filter(item => !matches(item))]));
@@ -170,10 +192,13 @@ function createMistakeBook(course, lesson) {
   async function render() {
     list.replaceChildren();
     status.textContent = '正在讀取錯題…';
+    retryAll.hidden = true;
     try {
       const key = await storageKey;
       if (!key) throw new Error('No student session');
       const records = read(key);
+      retryAll.hidden = !records.length;
+      retryAll.onclick = () => startRetry(records);
       list.replaceChildren(...records.map(entry => {
         const row = document.createElement('li');
         const details = document.createElement('details');
@@ -194,6 +219,12 @@ function createMistakeBook(course, lesson) {
           paragraph.textContent = line;
           details.append(paragraph);
         }
+        const retryOne = document.createElement('button');
+        retryOne.type = 'button';
+        retryOne.className = 'choose';
+        retryOne.textContent = '重作這題';
+        retryOne.onclick = () => startRetry([entry]);
+        details.append(retryOne);
         row.append(details);
         return row;
       }));
@@ -222,7 +253,14 @@ function initPractice(course, lesson) {
   const quiz = document.querySelector('#practice-quiz');
   const mistakes = document.querySelector('#practice-mistakes');
   const close = document.querySelector('#practice-close');
-  const mistakeBook = createMistakeBook(course, lesson);
+  const retry = document.querySelector('#practice-retry');
+  const retryPrompt = document.querySelector('#practice-retry-prompt');
+  const retryOptions = document.querySelector('#practice-retry-options');
+  const retryFeedback = document.querySelector('#practice-retry-feedback');
+  const retryPosition = document.querySelector('#practice-retry-position');
+  const retryNext = document.querySelector('#practice-retry-next');
+  const retryBack = document.querySelector('#practice-retry-back');
+  const mistakeBook = createMistakeBook(course, lesson, startRetry);
   let launcher = open;
   const position = document.querySelector('#practice-position');
   const info = document.querySelector('#practice-info');
@@ -250,45 +288,30 @@ function initPractice(course, lesson) {
     const item = topic.make();
     const answer = item.choices[item.answerIndex ?? 0];
     const choices = published.length ? item.choices : shuffled(item.choices);
-    const answerLetter = 'ABCD'[choices.indexOf(answer)];
     position.textContent = '第 ' + (index + 1) + '／' + queue.length + ' 題 · ' + (published.length ? '本集練習' : weight ? '依你的提問出題' : '本集重點');
     prompt.hidden = false;
     prompt.textContent = item.prompt;
-    options.replaceChildren();
     feedback.textContent = '';
     action.hidden = true;
-    let graded = false;
-    for (const [position, choice] of choices.entries()) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = `(${"ABCD"[position]}) ${choice}`;
-      button.onclick = () => {
-        if (graded) return;
-        graded = true;
-        const right = choice === answer;
-        if (right) correct++;
-        for (const option of options.children) option.disabled = true;
-        options.children[choices.indexOf(answer)].classList.add('correct');
-        if (!right) button.classList.add('wrong');
-        savePracticeScore(round, correct, index + 1);
-        feedback.textContent = `${right ? '答對了！' : '答錯了。'} 正確答案：(${answerLetter}) ${answer}。解析：${item.explanation}`;
-        index++;
-        if (index === queue.length) feedback.textContent += ' 本回答對 ' + correct + '／' + queue.length + ' 題。';
-        if (!right) {
-          const renderedFeedback = feedback.textContent;
-          void mistakeBook.record(item, choices, choice, answer).then(saved => {
-            if (!mistakes.hidden) void mistakeBook.render();
-            if (feedback.textContent === renderedFeedback) {
-              feedback.textContent += saved ? ' 已加入錯題本。' : ' 此次錯題無法儲存。';
-            }
-          });
-        }
-        action.textContent = index < queue.length ? '下一題' : '再練一回';
-        action.hidden = false;
-        action.focus();
-      };
-      options.append(button);
-    }
+    showPracticeChoices(options, choices, answer, (choice, right) => {
+      if (right) correct++;
+      savePracticeScore(round, correct, index + 1);
+      feedback.textContent = practiceResult(right, answer, choices, item.explanation);
+      index++;
+      if (index === queue.length) feedback.textContent += ' 本回答對 ' + correct + '／' + queue.length + ' 題。';
+      if (!right) {
+        const renderedFeedback = feedback.textContent;
+        void mistakeBook.record(item, choices, choice, answer).then(saved => {
+          if (!mistakes.hidden) void mistakeBook.render();
+          if (feedback.textContent === renderedFeedback) {
+            feedback.textContent += saved ? ' 已加入錯題本。' : ' 此次錯題無法儲存。';
+          }
+        });
+      }
+      action.textContent = index < queue.length ? '下一題' : '再練一回';
+      action.hidden = false;
+      action.focus();
+    });
     prompt.focus({ preventScroll: true });
   }
   action.onclick = () => {
@@ -304,7 +327,52 @@ function initPractice(course, lesson) {
     }
     showQuestion();
   };
+  function startRetry(entries) {
+    let correct = 0;
+    quiz.hidden = true;
+    mistakes.hidden = true;
+    retry.hidden = false;
+
+    function showRetryQuestion(index) {
+      const entry = entries[index];
+      const choices = shuffled(entry.choices);
+      retryPosition.textContent = '第 ' + (index + 1) + '／' + entries.length + ' 題';
+      retryPrompt.textContent = entry.prompt;
+      retryFeedback.textContent = '';
+      retryNext.hidden = true;
+      retryBack.textContent = '返回錯題本';
+      showPracticeChoices(retryOptions, choices, entry.correct, (choice, right) => {
+        if (right) correct++;
+        retryFeedback.textContent = practiceResult(right, entry.correct, choices, entry.explanation);
+        if (!right) {
+          const answeredQuestion = retryOptions.firstElementChild;
+          void mistakeBook.record(entry, choices, choice, entry.correct, entry).then(saved => {
+            if (!saved && !retry.hidden && retryOptions.firstElementChild === answeredQuestion) {
+              retryFeedback.textContent += ' 此次錯題無法儲存。';
+            }
+            if (retry.hidden && !mistakes.hidden) void mistakeBook.render();
+          });
+        }
+        if (index + 1 < entries.length) {
+          retryNext.hidden = false;
+          retryNext.onclick = () => showRetryQuestion(index + 1);
+          retryNext.focus();
+        } else {
+          retryFeedback.textContent += ' 本回重作答對 ' + correct + '／' + entries.length + ' 題。';
+          retryBack.textContent = '完成並返回錯題本';
+          retryBack.focus();
+        }
+      });
+      dialog.scrollTop = 0;
+      retryPrompt.focus();
+    }
+
+    showRetryQuestion(0);
+  }
+  retryBack.onclick = () => showView(true);
+
   function showView(showMistakes) {
+    retry.hidden = true;
     quiz.hidden = showMistakes;
     mistakes.hidden = !showMistakes;
     quizView.setAttribute('aria-pressed', String(!showMistakes));

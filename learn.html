@@ -44,6 +44,7 @@
     }
     .practice-view-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 14px; }
     .practice-view-controls [aria-pressed="true"] { background: var(--accent); color: white; }
+    #practice-mistakes-list button { margin-top: 10px; }
     #practice-mistakes-list { display: grid; gap: 10px; padding-inline-start: 24px; }
     #practice-mistakes-list details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
     #practice-mistakes-list summary { cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
@@ -51,15 +52,15 @@
     #practice-dialog::backdrop { background: rgba(29, 15, 53, .66); }
     .practice-dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     #practice-position { margin: 12px 0 8px; }
-    #practice-action { margin-top: 8px; }
-    #practice-prompt { font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; margin: 0 0 12px; }
-    #practice-options { display: grid; gap: 8px; }
-    #practice-options button { text-align: start; border-color: var(--line); background: #fff; color: inherit; overflow-wrap: anywhere; }
-    #practice-options button:hover:enabled { border-color: var(--accent); background: var(--ff-tint); }
-    #practice-options button.correct { border-color: #16745b; background: #e9f4e8; }
-    #practice-options button.wrong { border-color: #a25038; background: #fff1eb; }
-    #practice-options button:disabled { cursor: default; }
-    #practice-feedback:not(:empty) { margin-top: 12px; }
+    #practice-action, #practice-retry-next { margin-top: 8px; }
+    .practice-prompt { font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; margin: 0 0 12px; }
+    .practice-options { display: grid; gap: 8px; }
+    .practice-options button { text-align: start; border-color: var(--line); background: #fff; color: inherit; overflow-wrap: anywhere; }
+    .practice-options button:hover:enabled { border-color: var(--accent); background: var(--ff-tint); }
+    .practice-options button.correct { border-color: #16745b; background: #e9f4e8; }
+    .practice-options button.wrong { border-color: #a25038; background: #fff1eb; }
+    .practice-options button:disabled { cursor: default; }
+    .practice-feedback:not(:empty) { margin-top: 12px; }
     .result { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px; }
     .result h3 { margin: 0; font-size: 16px; }
     .reference { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: bold; text-underline-offset: 4px; }
@@ -113,7 +114,13 @@
     }
     button:focus-visible, video:focus-visible { outline: 3px solid var(--ff-focus); outline-offset: 3px; }
     .choose { color: white; background: var(--accent); }
-    .choose:hover:enabled { background: var(--ff-violet-dark); }
+    .line-chat-link {
+      display: inline-flex; align-items: center; min-height: 44px; padding: 9px 15px;
+      border-radius: 5.12px; font-weight: 700; text-decoration: none;
+    }
+    .line-chat-link:focus-visible { outline: 3px solid var(--ff-focus); outline-offset: 3px; }
+    #line-chat-setup { margin-inline-start: 10px; }
+    .choose:hover:enabled, .line-chat-link:hover { background: var(--ff-violet-dark); }
     .choose:disabled { background: var(--ff-tint); color: var(--muted); cursor: default; }
     .privacy { color: var(--muted); font-size: 14px; }
     .status { margin: 10px 0 0; color: var(--muted); overflow-wrap: anywhere; font-size: 14px; }
@@ -196,13 +203,9 @@
       <section class="panel" aria-labelledby="line-title">
         <h2 class="section-title" id="line-title">LINE提問</h2>
         <div class="ask">
-          <form id="line-question-form" aria-describedby="line-question-status">
-            <label for="line-question">你想透過 LINE 問什麼？</label>
-            <input type="text" id="line-question" name="question" placeholder="例如：這一集的重點是什麼？" required maxlength="240">
-            <!-- 串接 LINE 時，在此表單處理送出並啟用按鈕。 -->
-            <button class="choose" type="submit" disabled>送出至 LINE</button>
-          </form>
-          <p class="privacy" id="line-question-status">尚未串接 LINE，目前無法送出問題。</p>
+          <p>到 FocusFlow 的 LINE 官方帳號聊天室提問。</p>
+          <a class="choose line-chat-link" id="line-chat" href="/line-questions.html">查看 LINE 問答設定</a>
+          <a class="reference" id="line-chat-setup" href="/line-questions.html" hidden>連結 LINE 或啟用問答</a>
         </div>
       </section>
       <section class="panel" id="practice-panel" aria-labelledby="practice-title">
@@ -227,15 +230,25 @@
     </div>
     <section id="practice-quiz">
       <p id="practice-position" class="privacy"></p>
-      <h3 id="practice-prompt" tabindex="-1" hidden></h3>
-      <div id="practice-options" role="group" aria-labelledby="practice-prompt"></div>
-      <p id="practice-feedback" role="status"></p>
+      <h3 id="practice-prompt" class="practice-prompt" tabindex="-1" hidden></h3>
+      <div id="practice-options" class="practice-options" role="group" aria-labelledby="practice-prompt"></div>
+      <p id="practice-feedback" class="practice-feedback" role="status"></p>
       <button id="practice-action" class="choose" type="button">下一題</button>
     </section>
     <section id="practice-mistakes" aria-labelledby="practice-mistakes-title" hidden>
       <h3 id="practice-mistakes-title" tabindex="-1">本課錯題</h3>
       <p id="practice-mistakes-status" class="privacy" role="status"></p>
+      <button id="practice-retry-all" class="choose" type="button" hidden>重作全部錯題</button>
       <ul id="practice-mistakes-list"></ul>
+    </section>
+    <section id="practice-retry" aria-labelledby="practice-retry-title" hidden>
+      <h3 id="practice-retry-title">錯題重作</h3>
+      <p id="practice-retry-position" class="privacy"></p>
+      <h4 id="practice-retry-prompt" class="practice-prompt" tabindex="-1"></h4>
+      <div id="practice-retry-options" class="practice-options" role="group" aria-labelledby="practice-retry-prompt"></div>
+      <p id="practice-retry-feedback" class="practice-feedback" role="status"></p>
+      <button id="practice-retry-next" class="choose" type="button" hidden>下一題</button>
+      <button id="practice-retry-back" type="button">返回錯題本</button>
     </section>
   </dialog>
   <script src="transcripts.js?v=css-cues"></script>
@@ -319,7 +332,27 @@
         entries.textContent = '目前無法載入問答紀錄。';
       }
     }
-    if (window.focusFlowBackend) void loadQuestionHistory();
+    async function setupLineChatLink() {
+      try {
+        const response = await fetch('/api/v1/auth/line/connect', { cache: 'no-store' });
+        if (!response.ok) return;
+        const { data } = await response.json();
+        const id = data?.bot?.id;
+        if (typeof id !== 'string' || !id.trim()) return;
+        const link = document.querySelector('#line-chat');
+        link.href = 'https://line.me/R/oaMessage/' + encodeURIComponent(id.trim());
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = '開啟 LINE 官方帳號聊天室 ↗';
+        document.querySelector('#line-chat-setup').hidden = data.active && !data.emailPriority;
+      } catch {
+        // Keep the setup link available when LINE account status cannot be loaded.
+      }
+    }
+    if (window.focusFlowBackend) {
+      void loadQuestionHistory();
+      void setupLineChatLink();
+    }
     if (window.focusFlowBackend) {
       searchForm.querySelector('button').textContent = '送出問題';
       searchBox.placeholder = '輸入你想了解的課程內容';

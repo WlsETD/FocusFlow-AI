@@ -378,8 +378,13 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#ec
     color: inherit;
   }
   .practice-dialog > :not(form) { flex-shrink: 0; }
+  .practice-generation-panel { position: relative; }
+  .practice-generation-panel [data-generate] { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
   .practice-dialog .practice-generation { max-height: 40dvh; overflow: auto; }
-  .practice-generation summary { cursor: pointer; font-weight: 700; margin-block-end: 6px; }
+  .practice-generation summary {
+    min-height: 40px; padding-block: 8px; padding-inline-end: 9rem;
+    cursor: pointer; font-weight: 700;
+  }
   .practice-generation .practice-generation-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .practice-generation .practice-focus { grid-column: 1 / -1; }
   .practice-dialog form { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
@@ -1507,23 +1512,25 @@ const ACT = {
         <button type="button" class="btn btn-primary" data-add-question>手動新增題目</button>
         <button type="button" class="btn btn-ghost" data-close>關閉</button>
       </div>
-      <details class="practice-generation">
-        <summary>AI 出題設定</summary>
-        <div class="practice-generation-options">
-          <label>題數<select data-question-count>
-            <option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option>
-          </select></label>
-          <label>難度<select data-difficulty>
-            <option value="basic">基礎</option>
-            <option value="intermediate" selected>中等</option>
-            <option value="advanced">進階</option>
-          </select></label>
-          <label class="practice-focus">出題重點（選填）
-            <textarea data-question-focus rows="2" maxlength="300" placeholder="例如：聚焦 CSS 色彩語法，考實際使用情境"></textarea>
-          </label>
-        </div>
-        <button type="button" class="btn btn-ghost" data-generate>AI 產生草稿</button>
-      </details>
+      <div class="practice-generation-panel">
+        <details class="practice-generation">
+          <summary>AI 出題設定</summary>
+          <div class="practice-generation-options">
+            <label>題數<select data-question-count>
+              <option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option>
+            </select></label>
+            <label>難度<select data-difficulty>
+              <option value="basic">基礎</option>
+              <option value="intermediate" selected>中等</option>
+              <option value="advanced">進階</option>
+            </select></label>
+            <label class="practice-focus">出題重點（選填）
+              <textarea data-question-focus rows="2" maxlength="300" placeholder="例如：聚焦 CSS 色彩語法，考實際使用情境"></textarea>
+            </label>
+          </div>
+        </details>
+        <button type="button" class="btn btn-primary" data-generate>AI 生成題目</button>
+      </div>
       <p role="status"></p>
       <form id="lesson-practice-form"></form>
       <footer hidden><button type="submit" form="lesson-practice-form" class="btn btn-primary">儲存變更</button></footer>`;
@@ -1553,6 +1560,7 @@ const ACT = {
       if (busy) return;
       busy = true;
       generation.inert = true;
+      generate.disabled = true;
       addQuestion.disabled = true;
       publish.disabled = true;
       form.inert = true;
@@ -1562,6 +1570,7 @@ const ACT = {
       finally {
         busy = false;
         generation.inert = false;
+        generate.disabled = false;
         addQuestion.disabled = previousQuestions === undefined || editors.size >= 20;
         publish.disabled = false;
         form.inert = false;

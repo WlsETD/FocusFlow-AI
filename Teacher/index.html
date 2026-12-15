@@ -378,9 +378,14 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#ec
     color: inherit;
   }
   .practice-dialog > :not(form) { flex-shrink: 0; }
+  .practice-dialog .practice-generation { max-height: 40dvh; overflow: auto; }
+  .practice-generation summary { cursor: pointer; font-weight: 700; margin-block-end: 6px; }
+  .practice-generation .practice-generation-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .practice-generation .practice-focus { grid-column: 1 / -1; }
   .practice-dialog form { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
   .practice-dialog fieldset { min-inline-size: 0; margin: 0 0 16px; padding: 12px; border: 1px solid #ded4ed; border-radius: 12px; }
   .practice-dialog legend { padding-inline: 6px; font-weight: 700; }
+  .practice-dialog .practice-question-actions { display: flex; justify-content: flex-end; margin-bottom: 8px; }
   .practice-dialog label { display: grid; gap: 4px; margin-bottom: 8px; }
   .practice-dialog textarea, .practice-dialog select {
     box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid #ded4ed;
@@ -1497,24 +1502,45 @@ const ACT = {
     const dialog = document.createElement('dialog');
     dialog.classList.add('practice-dialog');
     dialog.innerHTML = `<h2 id="lesson-practice-title">自我評量</h2>
-      <p>根據本集逐字稿生成 5 題。檢查題目後再發布給學生。</p>
+      <p>可新增、編輯或刪除題目，儲存後會更新學生端。</p>
       <div class="row">
-        <button type="button" class="btn btn-primary" data-generate>AI 產生 5 題</button>
+        <button type="button" class="btn btn-primary" data-add-question>手動新增題目</button>
         <button type="button" class="btn btn-ghost" data-close>關閉</button>
       </div>
+      <details class="practice-generation">
+        <summary>AI 出題設定</summary>
+        <div class="practice-generation-options">
+          <label>題數<select data-question-count>
+            <option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option>
+          </select></label>
+          <label>難度<select data-difficulty>
+            <option value="basic">基礎</option>
+            <option value="intermediate" selected>中等</option>
+            <option value="advanced">進階</option>
+          </select></label>
+          <label class="practice-focus">出題重點（選填）
+            <textarea data-question-focus rows="2" maxlength="300" placeholder="例如：聚焦 CSS 色彩語法，考實際使用情境"></textarea>
+          </label>
+        </div>
+        <button type="button" class="btn btn-ghost" data-generate>AI 產生草稿</button>
+      </details>
       <p role="status"></p>
       <form id="lesson-practice-form"></form>
-      <footer hidden><button type="submit" form="lesson-practice-form" class="btn btn-primary">發布給學生</button></footer>`;
+      <footer hidden><button type="submit" form="lesson-practice-form" class="btn btn-primary">儲存變更</button></footer>`;
     dialog.setAttribute('aria-labelledby', 'lesson-practice-title');
     document.body.append(dialog);
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
     const status = dialog.querySelector('[role="status"]');
     const generate = dialog.querySelector('[data-generate]');
+    const generation = dialog.querySelector('.practice-generation');
+    const addQuestion = dialog.querySelector('[data-add-question]');
     const form = dialog.querySelector('form');
     const footer = dialog.querySelector('footer');
     const publish = footer.querySelector('button');
     let busy = false;
+    let previousQuestions;
+    const editors = new Map();
     async function request(path = '', body) {
       const response = await fetch(base + path, body === undefined ? {} : {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -1526,81 +1552,138 @@ const ACT = {
     async function runPractice(message, work) {
       if (busy) return;
       busy = true;
-      generate.disabled = true;
+      generation.inert = true;
+      addQuestion.disabled = true;
       publish.disabled = true;
+      form.inert = true;
       status.textContent = message;
       try { await work(); }
       catch (error) { status.textContent = error.message; }
       finally {
         busy = false;
-        generate.disabled = false;
+        generation.inert = false;
+        addQuestion.disabled = previousQuestions === undefined || editors.size >= 20;
         publish.disabled = false;
+        form.inert = false;
       }
     }
     function renderQuestions(questions) {
       form.replaceChildren();
       form.scrollTop = 0;
+      editors.clear();
       footer.hidden = !questions.length;
-      if (!questions.length) return;
-      const editors = questions.map((question, index) => {
-        const group = document.createElement('fieldset');
-        const legend = document.createElement('legend');
-        legend.textContent = '第 ' + (index + 1) + ' 題';
-        group.append(legend);
-        const fields = [
-          ['題目說明', question.prompt, 300],
-          ...question.choices.map((choice, i) => ['(' + 'ABCD'[i] + ')', choice, 160]),
-          ['正確答案', String(question.answerIndex ?? 0), null],
-          ['解析', question.explanation, 500],
-        ].map(([name, value, limit]) => {
-          const label = document.createElement('label');
-          label.textContent = name;
-          const input = document.createElement(limit === null ? 'select' : 'textarea');
-          input.required = true;
-          if (limit === null) {
-            [...'ABCD'].forEach((letter, index) => input.add(new Option(letter, index)));
-          } else {
-            input.rows = 2;
-            input.maxLength = limit;
-          }
-          input.value = value;
-          label.append(input);
-          group.append(label);
-          return input;
-        });
-        form.append(group);
-        return fields;
-      });
-      form.onsubmit = event => {
-        event.preventDefault();
-        const questions = editors.map(fields => {
-          const [prompt, ...answers] = fields.map(field => field.value.trim());
-          return { prompt, choices: answers.slice(0, 4), answerIndex: Number(answers[4]), explanation: answers[5] };
-        });
-        void runPractice('發布中…', async () => {
-          await request('', { questions });
-          const video = state.videos.find(item => item.id === el.dataset.vid);
-          if (video) video.practiceCount = questions.length;
-          el.textContent = '自我評量（' + questions.length + ' 題）';
-          dialog.innerHTML = `
-            <h2 id="lesson-practice-title">發布成功</h2>
-            <p>已發布 ${questions.length} 題自我評量，學生可以開始練習。</p>
-            <div class="row">
-              <button type="button" class="btn btn-primary">返回自我評量</button>
-            </div>`;
-          const returnButton = dialog.querySelector('button');
-          returnButton.onclick = () => dialog.close();
-          returnButton.focus();
-        });
-      };
+      questions.forEach(appendQuestion);
     }
-    generate.onclick = () => runPractice('AI 正在出題…', async () => {
-      renderQuestions(await request('/generate', {}));
-      status.textContent = '已產生 5 題草稿，請確認內容後發布。';
-    });
+    function appendQuestion(question, index = editors.size) {
+      const group = document.createElement('fieldset');
+      const legend = document.createElement('legend');
+      legend.textContent = '第 ' + (index + 1) + ' 題';
+      const actions = document.createElement('div');
+      actions.className = 'practice-question-actions';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn btn-danger btn-sm';
+      remove.textContent = '刪除本題';
+      actions.append(remove);
+      group.append(legend, actions);
+      remove.onclick = () => {
+        const nextRemove = group.nextElementSibling?.querySelector('button')
+          || group.previousElementSibling?.querySelector('button');
+        group.remove();
+        editors.delete(group);
+        addQuestion.disabled = false;
+        const remaining = form.querySelectorAll('legend');
+        remaining.forEach((item, i) => {
+          item.textContent = '第 ' + (i + 1) + ' 題';
+          item.nextElementSibling.querySelector('button').setAttribute('aria-label', '刪除第 ' + (i + 1) + ' 題');
+        });
+        status.textContent = remaining.length
+          ? '剩餘 ' + remaining.length + ' 題，儲存後才會套用刪除。'
+          : '已移除全部題目，儲存後學生將無法練習本集。';
+        (nextRemove || publish).focus();
+      };
+      remove.setAttribute('aria-label', '刪除第 ' + (index + 1) + ' 題');
+      const fields = [
+        ['題目說明', question.prompt, 300],
+        ...question.choices.map((choice, i) => ['(' + 'ABCD'[i] + ')', choice, 160]),
+        ['正確答案', String(question.answerIndex ?? 0), null],
+        ['解析', question.explanation, 500],
+      ].map(([name, value, limit]) => {
+        const label = document.createElement('label');
+        label.textContent = name;
+        const input = document.createElement(limit === null ? 'select' : 'textarea');
+        input.required = true;
+        if (limit === null) {
+          input.add(new Option('選擇正確答案', ''));
+          [...'ABCD'].forEach((letter, index) => input.add(new Option(letter, index)));
+        } else {
+          input.rows = 2;
+          input.maxLength = limit;
+        }
+        input.value = value;
+        label.append(input);
+        group.append(label);
+        return input;
+      });
+      form.append(group);
+      editors.set(group, fields);
+      return fields[0];
+    }
+    addQuestion.onclick = () => {
+      if (busy || editors.size >= 20) return;
+      generation.open = false;
+      const firstField = appendQuestion({ prompt: '', choices: ['', '', '', ''], answerIndex: '', explanation: '' });
+      footer.hidden = false;
+      addQuestion.disabled = editors.size >= 20;
+      status.textContent = '已新增草稿，請填寫題目、四個選項、正確答案和解析。';
+      firstField.focus();
+    };
+    form.onsubmit = event => {
+      event.preventDefault();
+      const questions = [...editors.values()].map(fields => {
+        const [prompt, ...answers] = fields.map(field => field.value.trim());
+        return { prompt, choices: answers.slice(0, 4), answerIndex: Number(answers[4]), explanation: answers[5] };
+      });
+      void runPractice('儲存中…', async () => {
+        await request('', { questions, previousQuestions });
+        const video = state.videos.find(item => item.id === el.dataset.vid);
+        if (video) video.practiceCount = questions.length;
+        document.querySelectorAll('[data-act="lesson-practice"]').forEach(button => {
+          if (button.dataset.vid === el.dataset.vid) button.textContent = '自我評量（' + questions.length + ' 題）';
+        });
+        dialog.innerHTML = `
+          <h2 id="lesson-practice-title">已儲存</h2>
+          <p>${questions.length ? `已更新為 ${questions.length} 題自我評量。` : '已清除本集所有自我評量題目。'}</p>
+          <div class="row">
+            <button type="button" class="btn btn-primary">返回自我評量</button>
+          </div>`;
+        const returnButton = dialog.querySelector('button');
+        returnButton.onclick = () => dialog.close();
+        returnButton.focus();
+      });
+    };
+    generate.onclick = async () => {
+      if (busy) return;
+      if (editors.size && !confirm('重新生成後會取代編輯區的題目。學生端題目會在儲存後更新。確定生成？')) return;
+      let generated = false;
+      await runPractice('AI 正在出題…', async () => {
+        if (previousQuestions === undefined) previousQuestions = await request();
+        const questions = await request('/generate', {
+          count: Number(dialog.querySelector('[data-question-count]').value),
+          difficulty: dialog.querySelector('[data-difficulty]').value,
+          focus: dialog.querySelector('[data-question-focus]').value.trim(),
+        });
+        renderQuestions(questions);
+        generation.open = false;
+        status.textContent = '已產生 ' + questions.length + ' 題草稿，可編輯後再儲存。';
+        generated = true;
+      });
+      if (generated && dialog.open) form.querySelector('textarea')?.focus();
+    };
     dialog.showModal();
     await runPractice('載入中…', async () => {
-      const questions = await request();
+      previousQuestions = await request();
+      const questions = previousQuestions;
       renderQuestions(questions);
       status.textContent = questions.length ? '已發布 ' + questions.length + ' 題。' : '本集尚無已發布題目。';
     });

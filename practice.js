@@ -135,21 +135,107 @@ function lessonTopics(lesson) {
   return topics;
 }
 
+function createMistakeBook(course, lesson) {
+  const status = document.querySelector('#practice-mistakes-status');
+  const list = document.querySelector('#practice-mistakes-list');
+  const account = window.focusFlowBackend
+    ? window.focusFlowAuth.currentUser().then(user => user?.role === 'student' ? user.id : null).catch(() => null)
+    : Promise.resolve('preview');
+  const lessonId = lesson.lessonId ?? lesson.id ?? lesson.youtubeId ?? String(course.episodes?.indexOf(lesson) ?? 0);
+  const storageKey = account.then(id => id && 'focusflow.practice.mistakes.' + id + '.' + course.id);
+
+  function read(key) {
+    const records = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(records) ? records.filter(item => item && typeof item.prompt === 'string') : [];
+  }
+
+  async function record(question, choices, selected, correct) {
+    try {
+      const key = await storageKey;
+      if (!key) return false;
+      const records = read(key);
+      const matches = item => item.lessonId === lessonId && item.prompt === question.prompt && item.correct === correct;
+      const previous = records.find(matches);
+      const entry = {
+        lessonId, lessonTitle: lesson.title, prompt: question.prompt,
+        choices, selected, correct, explanation: question.explanation, count: (previous?.count || 0) + 1,
+      };
+      localStorage.setItem(key, JSON.stringify([entry, ...records.filter(item => !matches(item))]));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function render() {
+    list.replaceChildren();
+    status.textContent = '正在讀取錯題…';
+    try {
+      const key = await storageKey;
+      if (!key) throw new Error('No student session');
+      const records = read(key);
+      list.replaceChildren(...records.map(entry => {
+        const row = document.createElement('li');
+        const details = document.createElement('details');
+        const title = document.createElement('summary');
+        title.textContent = entry.prompt;
+        details.append(title);
+        const choiceLabel = value => {
+          const index = entry.choices?.indexOf(value) ?? -1;
+          return index < 0 ? value : '(' + String.fromCharCode(65 + index) + ') ' + value;
+        };
+        for (const line of [
+          [entry.lessonTitle, '答錯 ' + entry.count + ' 次'].filter(Boolean).join(' · '),
+          '你的上次答案：' + choiceLabel(entry.selected),
+          '正確答案：' + choiceLabel(entry.correct),
+          '解析：' + entry.explanation,
+        ]) {
+          const paragraph = document.createElement('p');
+          paragraph.textContent = line;
+          details.append(paragraph);
+        }
+        row.append(details);
+        return row;
+      }));
+      status.textContent = records.length
+        ? '共 ' + records.length + ' 題。錯題儲存在目前的瀏覽器。'
+        : '目前沒有錯題。答錯的題目會記錄在此瀏覽器。';
+    } catch {
+      status.textContent = '暫時無法讀取此瀏覽器的錯題紀錄。';
+    }
+  }
+
+  return { record, render };
+}
+
 function initPractice(course, lesson) {
   const lessons = course.episodes || [course];
   const courseTopics = lessons.map(item => lessonTopics(item).map(topic => ({
     ...topic, key: (item.youtubeId || item.id) + '.' + topic.words[0]
   })));
   const topics = courseTopics[lessons.indexOf(lesson)];
+  const dialog = document.querySelector('#practice-dialog');
+  const open = document.querySelector('#practice-open');
+  const openMistakes = document.querySelector('#practice-open-mistakes');
+  const quizView = document.querySelector('#practice-quiz-view');
+  const mistakesView = document.querySelector('#practice-mistakes-view');
+  const quiz = document.querySelector('#practice-quiz');
+  const mistakes = document.querySelector('#practice-mistakes');
+  const close = document.querySelector('#practice-close');
+  const mistakeBook = createMistakeBook(course, lesson);
+  let launcher = open;
+  const position = document.querySelector('#practice-position');
   const info = document.querySelector('#practice-info');
   const prompt = document.querySelector('#practice-prompt');
   const options = document.querySelector('#practice-options');
   const feedback = document.querySelector('#practice-feedback');
   const action = document.querySelector('#practice-action');
-  const published = lesson.practiceQuestions || [];
-  action.disabled = !published.length && !topics.length;
+  const hasTeacherPractice = Array.isArray(lesson.practiceQuestions);
+  const published = hasTeacherPractice ? lesson.practiceQuestions : [];
+  open.disabled = hasTeacherPractice ? published.length === 0 : !topics.length;
   if (published.length) info.textContent = '本集共有 ' + published.length + ' 題，作答後會顯示解析。';
-  if (action.disabled) info.textContent = '本集練習題整理中。';
+  quizView.disabled = open.disabled;
+  if (open.disabled) info.textContent = hasTeacherPractice ? '本集暫無自我評量題目。' : '本集練習題整理中。';
   const interestKey = 'focusflow.practice.topics.' + course.id;
   let interests = {};
   function readInterests() {
@@ -165,7 +251,7 @@ function initPractice(course, lesson) {
     const answer = item.choices[item.answerIndex ?? 0];
     const choices = published.length ? item.choices : shuffled(item.choices);
     const answerLetter = 'ABCD'[choices.indexOf(answer)];
-    info.textContent = '第 ' + (index + 1) + '／' + queue.length + ' 題 · ' + (published.length ? '本集練習' : weight ? '依你的提問出題' : '本集重點');
+    position.textContent = '第 ' + (index + 1) + '／' + queue.length + ' 題 · ' + (published.length ? '本集練習' : weight ? '依你的提問出題' : '本集重點');
     prompt.hidden = false;
     prompt.textContent = item.prompt;
     options.replaceChildren();
@@ -188,8 +274,18 @@ function initPractice(course, lesson) {
         feedback.textContent = `${right ? '答對了！' : '答錯了。'} 正確答案：(${answerLetter}) ${answer}。解析：${item.explanation}`;
         index++;
         if (index === queue.length) feedback.textContent += ' 本回答對 ' + correct + '／' + queue.length + ' 題。';
+        if (!right) {
+          const renderedFeedback = feedback.textContent;
+          void mistakeBook.record(item, choices, choice, answer).then(saved => {
+            if (!mistakes.hidden) void mistakeBook.render();
+            if (feedback.textContent === renderedFeedback) {
+              feedback.textContent += saved ? ' 已加入錯題本。' : ' 此次錯題無法儲存。';
+            }
+          });
+        }
         action.textContent = index < queue.length ? '下一題' : '再練一回';
         action.hidden = false;
+        action.focus();
       };
       options.append(button);
     }
@@ -208,6 +304,37 @@ function initPractice(course, lesson) {
     }
     showQuestion();
   };
+  function showView(showMistakes) {
+    quiz.hidden = showMistakes;
+    mistakes.hidden = !showMistakes;
+    quizView.setAttribute('aria-pressed', String(!showMistakes));
+    mistakesView.setAttribute('aria-pressed', String(showMistakes));
+    dialog.scrollTop = 0;
+    if (showMistakes) {
+      void mistakeBook.render();
+      document.querySelector('#practice-mistakes-title').focus();
+    } else if (!queue.length) action.click();
+    else if (action.hidden) prompt.focus();
+    else action.focus();
+  }
+  open.onclick = () => {
+    launcher = open;
+    if (index >= queue.length) queue = [];
+    dialog.showModal();
+    showView(false);
+  };
+  openMistakes.onclick = () => {
+    launcher = openMistakes;
+    dialog.showModal();
+    showView(true);
+  };
+  quizView.onclick = () => showView(false);
+  mistakesView.onclick = () => showView(true);
+  close.onclick = () => dialog.close();
+  dialog.addEventListener('close', () => {
+    open.textContent = queue.length && index < queue.length ? '繼續練習' : '開始練習';
+    launcher.focus();
+  });
   return { noteQuestion(text) {
     readInterests();
     const query = text.normalize('NFKC').toLowerCase();

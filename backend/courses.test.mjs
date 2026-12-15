@@ -29,9 +29,18 @@ test('teacher publication and enrollment gate student lessons and share progress
     prompt: 'Practice ' + index, choices: ['A', 'B', 'Correct', 'D'], explanation: 'Explanation', answerIndex: 2,
   }));
   const aiClient = { responses: { async create({ input }) {
-    assert.equal(JSON.parse(input).transcript, 'Test transcript');
-    assert.equal(JSON.parse(input).outputFormat, 'JSON');
-    return { output_text: JSON.stringify({ questions }) };
+    const settings = JSON.parse(input);
+    assert.equal(settings.transcript, 'Test transcript');
+    assert.equal(settings.outputFormat, 'JSON');
+    if (settings.count === 3) {
+      assert.equal(settings.difficulty, 'advanced');
+      assert.equal(settings.focus, '比較變數指定與取值');
+    } else {
+      assert.equal(settings.count, 5);
+      assert.equal(settings.difficulty, 'intermediate');
+      assert.equal(settings.focus, '');
+    }
+    return { output_text: JSON.stringify({ questions: questions.slice(0, settings.count) }) };
   } } };
   const server = createApp({ db, origin, mediaDirectory: pathToFileURL(directory + sep), aiClient });
   server.listen(0, '127.0.0.1');
@@ -103,13 +112,31 @@ test('teacher publication and enrollment gate student lessons and share progress
   assert.deepEqual(await data(request(practice + '/generate', {
     method: 'POST', cookie: teacher, body: {},
   })), questions);
+  assert.deepEqual(await data(request(practice + '/generate', {
+    method: 'POST', cookie: teacher, body: { count: 3, difficulty: 'advanced', focus: ' 比較變數指定與取值 ' },
+  })), questions.slice(0, 3));
+  assert.equal((await request(practice + '/generate', {
+    method: 'POST', cookie: teacher, body: { count: 21 },
+  })).status, 400);
   assert.deepEqual(await data(request(practice, { cookie: teacher })), []);
-  assert.equal((await request(practice, { method: 'POST', cookie: teacher, body: { questions: [] } })).status, 400);
+  assert.equal((await request(practice, { method: 'POST', cookie: teacher, body: { questions: [{}] } })).status, 400);
   const revised = questions.map(item => ({ ...item, explanation: 'Reviewed explanation' }));
   await data(request(practice, { method: 'POST', cookie: teacher, body: { questions: revised } }));
   assert.deepEqual(await data(request(practice, { cookie: teacher })), revised);
   const practiceCatalog = await data(request(visible, { cookie: student }));
   assert.deepEqual(practiceCatalog.find(item => item.id === course.slug).episodes[0].practiceQuestions, revised);
+  const reduced = revised.filter((_, index) => index !== 1);
+  const savePractice = (questions, previousQuestions) =>
+    request(practice, { method: 'POST', cookie: teacher, body: { questions, previousQuestions } });
+  assert.deepEqual(await data(savePractice(reduced, revised)), reduced);
+  assert.equal((await request(practice, { method: 'POST', cookie: other, body: { questions: [] } })).status, 404);
+  assert.equal((await savePractice([], revised)).status, 409);
+  assert.deepEqual(await data(savePractice([], reduced)), []);
+  assert.deepEqual(await data(request(practice, { cookie: teacher })), []);
+  const afterRemoval = await data(request(visible, { cookie: student }));
+  assert.deepEqual(afterRemoval.find(item => item.id === course.slug).episodes[0].practiceQuestions, []);
+  const [lessonAfterRemoval] = await data(request(path + '/videos', { cookie: teacher }));
+  assert.equal(lessonAfterRemoval.practiceCount, 0);
   const reels = '/api/v1/student/reels';
   const drafts = '/api/v1/studio/scripts';
   const draft = await data(request(drafts, {

@@ -37,6 +37,21 @@
     .ask p { margin: 8px 0; }
     .practice { padding: 0 20px 20px; }
     .practice p { margin: 0 0 12px; }
+    #practice-dialog {
+      width: min(640px, calc(100% - 24px)); max-height: calc(100dvh - 24px);
+      padding: clamp(14px, 4vw, 26px); border: 1px solid var(--line); border-radius: 16px;
+      background: #fff; color: inherit; overscroll-behavior: contain;
+    }
+    .practice-view-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 14px; }
+    .practice-view-controls [aria-pressed="true"] { background: var(--accent); color: white; }
+    #practice-mistakes-list { display: grid; gap: 10px; padding-inline-start: 24px; }
+    #practice-mistakes-list details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+    #practice-mistakes-list summary { cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
+    #practice-mistakes-list p { margin: 8px 0 0; overflow-wrap: anywhere; }
+    #practice-dialog::backdrop { background: rgba(29, 15, 53, .66); }
+    .practice-dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    #practice-position { margin: 12px 0 8px; }
+    #practice-action { margin-top: 8px; }
     #practice-prompt { font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; margin: 0 0 12px; }
     #practice-options { display: grid; gap: 8px; }
     #practice-options button { text-align: start; border-color: var(--line); background: #fff; color: inherit; overflow-wrap: anywhere; }
@@ -194,15 +209,35 @@
         <h2 class="section-title" id="practice-title">自我評量</h2>
         <div class="practice">
           <p id="practice-info" class="privacy">每回 2 題，依本集教材與你在「AI問答」常問的主題，在本機出題。</p>
-          <h3 id="practice-prompt" tabindex="-1" hidden></h3>
-          <div id="practice-options" role="group" aria-labelledby="practice-prompt"></div>
-          <p id="practice-feedback" role="status"></p>
-          <button id="practice-action" class="choose" type="button">開始練習</button>
+          <button id="practice-open" class="choose" type="button" aria-haspopup="dialog" aria-describedby="practice-info" disabled>開始練習</button>
+          <button id="practice-open-mistakes" type="button" aria-haspopup="dialog">錯題本</button>
         </div>
       </section>
       </div>
     </div>
   </main>
+  <dialog id="practice-dialog" aria-labelledby="practice-dialog-title">
+    <div class="practice-dialog-heading">
+      <h2 id="practice-dialog-title">自我評量</h2>
+      <button id="practice-close" type="button">關閉</button>
+    </div>
+    <div class="practice-view-controls" role="group" aria-label="自我評量檢視">
+      <button id="practice-quiz-view" type="button" aria-pressed="true">練習題</button>
+      <button id="practice-mistakes-view" type="button" aria-pressed="false">錯題本</button>
+    </div>
+    <section id="practice-quiz">
+      <p id="practice-position" class="privacy"></p>
+      <h3 id="practice-prompt" tabindex="-1" hidden></h3>
+      <div id="practice-options" role="group" aria-labelledby="practice-prompt"></div>
+      <p id="practice-feedback" role="status"></p>
+      <button id="practice-action" class="choose" type="button">下一題</button>
+    </section>
+    <section id="practice-mistakes" aria-labelledby="practice-mistakes-title" hidden>
+      <h3 id="practice-mistakes-title" tabindex="-1">本課錯題</h3>
+      <p id="practice-mistakes-status" class="privacy" role="status"></p>
+      <ul id="practice-mistakes-list"></ul>
+    </section>
+  </dialog>
   <script src="transcripts.js?v=css-cues"></script>
   <script src="courses.js"></script>
   <script src="progress.js"></script>

@@ -414,7 +414,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#ec
     <button class="logout" id="logout" type="button" data-local="logout"></button>
   </aside>
 
-  <section class="main">
+  <section class="main" id="teacherContent">
     <header class="top">
       <div>
         <p class="kicker" id="kicker">DASHBOARD</p>
@@ -1399,8 +1399,8 @@ function go(page) { if (location.hash === '#' + page) rerender(); else location.
 let lastNavMarkup = null;
 function refreshChrome() {
   const p = curPage(); const meta = PAGES[p] || PAGES.overview;
-  $('#shell').classList.toggle('reels-page', p === 'review' || p === 'scripts');
-  $('#shell').classList.toggle('scripts-page', p === 'scripts');
+  $('#teacherContent').classList.toggle('reels-page', p === 'review' || p === 'scripts');
+  $('#teacherContent').classList.toggle('scripts-page', p === 'scripts');
   $('.rm-subtitle').textContent = p === 'scripts'
     ? '撰寫、編輯與管理教學短影音腳本'
     : '製作、編輯與管理教學短影音，打造更吸引人的學習內容';
